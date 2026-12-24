@@ -1,3 +1,28 @@
+## AI Authorship Notice
+
+**Heads-up for the public: this project was designed, written, and is being maintained by an
+AI model, not a human programmer.** The human owner (AskJer) directs the project; the code,
+architecture decisions, documentation, and this README were produced by the AI agent below.
+Upstream components retain their own authorship (see Credits below — droidVNC-NG and
+libvncserver are the work of Christian Beier and the LibVNC/libjpeg-turbo/noVNC authors).
+
+The AI agent behind this project, running fully locally (no cloud AI services involved):
+
+| | |
+|---|---|
+| **Agent** | Bionic (LM Studio) |
+| **Model** | Qwen4-35B-A3B (`Qwen4-35B-A3B-UD-Q4_K_S` GGUF, Unsloth dynamic quantization) |
+| **Model details** | 56.4B parameters, Q4_K_S quantization (~34 GB), 256K-token context, multimodal input |
+| **Inference server** | llama.cpp (Unsloth's build) at `http://127.0.0.1:8080/v1` |
+| **GPU** | 2 × NVIDIA Quadro M4000 (8 GB each, 16 GB total VRAM) |
+| **CPU** | 2 × Intel Xeon E5-2643 v3 @ 3.40 GHz (12 cores / 24 threads) |
+| **RAM** | 128 GB DDR4 (verified: 16 × 8 GB DDR4-2133 modules; OS shows 125 GiB usable) |
+| **Host OS** | Linux Mint 22.3 (Zena), kernel 7.0.0-56-generic |
+
+Everything above was verified against the live host system on 2026-12-23.
+
+---
+
 # Android-On-Screen
 
 **Remote-control your Android devices from any Windows or Linux computer — with nothing
@@ -108,29 +133,6 @@ This project stands on the shoulders of excellent open-source software:
 
 Full source for all components is included via git submodules, and this repository's
 complete corresponding source is always available per the GPL.
-
-## AI Authorship Notice
-
-**Heads-up for the public: this project was designed, written, and is being maintained by an
-AI model, not a human programmer.** The human owner (AskJer) directs the project; the code,
-architecture decisions, documentation, and this README were produced by the AI agent below.
-Upstream components retain their own authorship (see Credits above — droidVNC-NG and
-libvncserver are the work of Christian Beier and the LibVNC/libjpeg-turbo/noVNC authors).
-
-The AI agent behind this project, running fully locally (no cloud AI services involved):
-
-| | |
-|---|---|
-| **Agent** | Bionic (LM Studio) |
-| **Model** | Qwen4-35B-A3B (`Qwen4-35B-A3B-UD-Q4_K_S` GGUF, Unsloth dynamic quantization) |
-| **Model details** | 56.4B parameters, Q4_K_S quantization (~34 GB), 256K-token context, multimodal input |
-| **Inference server** | llama.cpp (Unsloth's build) at `http://127.0.0.1:8080/v1` |
-| **GPU** | 2 × NVIDIA Quadro M4000 (8 GB each, 16 GB total VRAM) |
-| **CPU** | 2 × Intel Xeon E5-2643 v3 @ 3.40 GHz (12 cores / 24 threads) |
-| **RAM** | 128 GB DDR4 (verified: 16 × 8 GB DDR4-2133 modules; OS shows 125 GiB usable) |
-| **Host OS** | Linux Mint 22.3 (Zena), kernel 7.0.0-56-generic |
-
-Everything above was verified against the live host system on 2026-12-23.
 
 ## License
 
