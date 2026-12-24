@@ -23,6 +23,7 @@
  *   T7  Input injection accepted (pointer move + modifier key press/release), socket stays alive
  *   T8  HTTP: /vnc.html served (200) on the web port
  *   T9  Clean disconnect
+ *   T10 Audio WebSocket (port+1): RFC 6455 handshake, hello JSON, >=1 PCM binary frame
  */
 'use strict';
 
@@ -360,7 +361,118 @@ async function main() {
 		req.on('error', (e) => { record('T8', 'noVNC page served over HTTP', false, e.message); resolve(); });
 	});
 
+	// -- T10: audio WebSocket channel (VNC port + 1) --------------------------
+	await t10AudioWs();
+
 	finish();
+}
+
+/** Read one unmasked server->client WebSocket frame from the persistent buffer. */
+async function readWsFrame(sock, rx, label, timeoutMs = 15000) {
+	const head = await readExactly(sock, rx, 2, label + ' head', timeoutMs);
+	const b0 = head[0], b1 = head[1];
+	const fin = (b0 & 0x80) !== 0;
+	const opcode = b0 & 0x0f;
+	if (b1 & 0x80) throw new Error(`${label}: server frame must NOT be masked (RFC 6455 §5.1)`);
+	let len = b1 & 0x7f;
+	if (len === 126) {
+		const e = await readExactly(sock, rx, 2, label + ' len16', timeoutMs);
+		len = e.readUInt16BE(0);
+	} else if (len === 127) {
+		const e = await readExactly(sock, rx, 8, label + ' len64', timeoutMs);
+		len = Number(e.readBigUInt64BE(0));
+	}
+	const payload = len > 0 ? await readExactly(sock, rx, len, label + ' payload', timeoutMs) : Buffer.alloc(0);
+	D(`${label}: ws frame opcode=${opcode} fin=${fin} len=${len}`);
+	return { fin, opcode, payload };
+}
+
+async function t10AudioWs() {
+	const AUDIO_PORT = parseInt(arg('--audio-port', String(PORT + 1)), 10);
+	D(`T10: connecting to audio WS ${HOST}:${AUDIO_PORT}`);
+	let sock;
+	try {
+		sock = await connect(HOST, AUDIO_PORT);
+	} catch (e) {
+		record('T10', 'audio WebSocket channel', false, `connect failed: ${e.message} (is the app build with M5A installed?)`);
+		return;
+	}
+	const rx = attachBuffer(sock);
+	try {
+		// --- RFC 6455 opening handshake ---
+		const wsKey = crypto.randomBytes(16).toString('base64');
+		const req = [
+			'GET / HTTP/1.1',
+			`Host: ${HOST}:${AUDIO_PORT}`,
+			'Upgrade: websocket',
+			'Connection: Upgrade',
+			`Sec-WebSocket-Key: ${wsKey}`,
+			'Sec-WebSocket-Version: 13',
+			'', ''
+		].join('\r\n');
+		await writeAll(sock, Buffer.from(req));
+		// read response headers up to the blank line
+		let hdrs = null;
+		const t0 = Date.now();
+		while (Date.now() - t0 < 10000) {
+			const idx = rx.buf.indexOf('\r\n\r\n');
+			if (idx >= 0) {
+				hdrs = rx.buf.subarray(0, idx + 4).toString('ascii');
+				rx.buf = rx.buf.subarray(idx + 4);
+				break;
+			}
+			if (rx.error) throw new Error('socket error during handshake: ' + rx.error.message);
+			if (rx.buf.length === 0 && Date.now() - t0 > 3000) throw new Error('server closed during handshake');
+			await sleep(20);
+		}
+		if (!hdrs) throw new Error('handshake response timeout');
+		const statusLine = hdrs.split('\r\n')[0];
+		const expectedAccept = crypto.createHash('sha1').update(wsKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+		const acceptOk = new RegExp('Sec-WebSocket-Accept: ' + expectedAccept.replace(/[+/]/g, '\\$&'), 'i').test(hdrs);
+		const up101 = /HTTP\/1\.1 101/.test(statusLine);
+		D(`T10: handshake status='${statusLine}' accept-ok=${acceptOk}`);
+		if (!up101 || !acceptOk) {
+			record('T10', 'audio WebSocket channel', false, `bad handshake: ${statusLine}, acceptOk=${acceptOk}`);
+			sock.destroy();
+			return;
+		}
+
+		// --- hello frame (text JSON) ---
+		const hello = await readWsFrame(sock, rx, 'T10 hello', 10000);
+		if (hello.opcode !== 0x1) throw new Error(`expected text hello frame, got opcode ${hello.opcode}`);
+		const info = JSON.parse(hello.payload.toString('utf8'));
+		D('T10: hello = ' + JSON.stringify(info));
+		const helloOk = info && typeof info.type === 'string' && typeof info.supported === 'boolean' && typeof info.codec === 'string';
+		if (!helloOk) throw new Error('hello JSON malformed: ' + hello.payload.toString('utf8'));
+
+		if (!info.supported) {
+			record('T10', 'audio WebSocket channel', false,
+				`device announced supported=false (${info.codec}) — capture unavailable (old Android? no MediaProjection?)`);
+			sock.destroy();
+			return;
+		}
+
+		// --- at least one binary PCM frame (and sanity-check a few more) ---
+		let binFrames = 0, binBytes = 0;
+		const deadline = Date.now() + 10000;
+		while (Date.now() < deadline && binFrames < 5) {
+			const f = await readWsFrame(sock, rx, 'T10 pcm', Math.max(500, deadline - Date.now()));
+			if (f.opcode === 0x2) { binFrames++; binBytes += f.payload.length; }
+			else if (f.opcode === 0x9) D('T10: (server ping — ignoring)');
+			else D(`T10: (frame opcode ${f.opcode} — ignoring)`);
+		}
+		record('T10', 'audio WebSocket channel', binFrames >= 1,
+			`${binFrames} binary frame(s), ${binBytes} bytes, format ${info.sampleRate}Hz/${info.channels}ch/${info.bits}bit`);
+
+		// clean close: send masked close frame (client frames MUST be masked)
+		const mask = crypto.randomBytes(4);
+		await writeAll(sock, Buffer.from([0x88, 0x80 | 0, ...mask]));
+		await sleep(200);
+	} catch (e) {
+		record('T10', 'audio WebSocket channel', false, e.message);
+	} finally {
+		try { sock.destroy(); } catch (ignored) { }
+	}
 }
 
 function finish() {

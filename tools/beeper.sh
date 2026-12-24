@@ -1,55 +1,62 @@
 #!/usr/bin/env bash
 #
-# beeper.sh — owner-attention signal via the Android app as sound player.
+# beeper.sh — owner-attention signal, played locally on the host.
 #
-# Protocol (agreed with owner 2026-12-23): when the agent needs the owner, it
-# launches the app with the aos_beep extra (app plays res/raw/beep.wav), then
-# force-stops it. In "loop" mode this repeats once per minute until stopped.
-# The owner stops the loop by replying in chat (agent then runs `stop`).
+# Protocol (agreed with owner 2026-12-24): when the agent needs the owner, it
+# plays tools/assets/beep.wav through the host's sound card. In "loop" mode
+# this repeats once per minute until stopped. The owner stops the loop by
+# replying in chat (agent then runs `stop`).
+#
+# NOTE: this used to route the beep through the Android app (aos_beep extra);
+# that was removed at the owner's request — the app no longer contains any
+# beep code, and this script plays the WAV directly on the host instead.
 #
 # Usage:
-#   tools/beeper.sh beep  [SERIAL]   # single beep (mechanism test)
-#   tools/beeper.sh loop  [SERIAL] [interval_sec=60]   # background loop
-#   tools/beeper.sh stop             # stop any running loop
-#   tools/beeper.sh status           # loop running?
+#   tools/beeper.sh beep                     # single beep (mechanism test)
+#   tools/beeper.sh loop  [interval_sec=60]  # background loop
+#   tools/beeper.sh stop                     # stop any running loop
+#   tools/beeper.sh status                   # loop running?
 #
 set -euo pipefail
 
 PROJ_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PID_FILE="$PROJ_DIR/logs/beeper.pid"
-PKG="com.androidonscreen.app"
-ACT="$PKG/.MainActivity"
+BEEP_WAV="$PROJ_DIR/tools/assets/beep.wav"
 
-resolve_serial() {
-    local serials count
-    serials=$(adb devices | awk 'NR>1 && $2=="device" {print $1}')
-    count=$(echo "$serials" | grep -c . || true)
-    if [[ -n "${1:-}" ]]; then echo "$1"; return; fi
-    [[ "$count" -eq 1 ]] && { echo "$serials"; return; }
-    [[ "$count" -eq 0 ]] && { echo "error: no device attached" >&2; exit 1; }
-    echo "error: multiple devices — pass SERIAL" >&2; exit 1
-}
-
-one_beep() {
-    local s; s=$(resolve_serial "${1:-}")
-    adb -s "$s" shell "am start -n $ACT --ez aos_beep true" >/dev/null 2>&1 || true
-    sleep 2
-    adb -s "$s" shell "am force-stop $PKG" >/dev/null 2>&1 || true
-    echo "[$(date '+%H:%M:%S')] beep sent to $s" >&2
+play_beep() {
+    if [[ ! -f "$BEEP_WAV" ]]; then
+        echo "error: $BEEP_WAV not found" >&2
+        return 1
+    fi
+    # prefer pulse/pipewire, fall back to ALSA/ffmpeg; -q/-v 0 keeps stdout clean
+    if command -v paplay >/dev/null 2>&1; then
+        paplay "$BEEP_WAV" >/dev/null 2>&1 || true
+    elif command -v pw-play >/dev/null 2>&1; then
+        pw-play --volume 1.0 "$BEEP_WAV" >/dev/null 2>&1 || true
+    elif command -v ffplay >/dev/null 2>&1; then
+        ffplay -nodisp -autoexit -loglevel quiet "$BEEP_WAV" >/dev/null 2>&1 || true
+    elif command -v aplay >/dev/null 2>&1; then
+        aplay -q "$BEEP_WAV" >/dev/null 2>&1 || true
+    else
+        echo "error: no audio player found (paplay/pw-play/ffplay/aplay)" >&2
+        return 1
+    fi
+    echo "[$(date '+%H:%M:%S')] beep played (host)" >&2
 }
 
 cmd="${1:-help}"; [[ $# -gt 0 ]] && shift
 
 case "$cmd" in
     beep)
-        one_beep "${1:-}"
+        play_beep
         ;;
     loop)
-        s="${1:-}"; interval="${2:-60}"
+        interval="${1:-60}"
         if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
             echo "loop already running (pid $(cat "$PID_FILE"))"; exit 0
         fi
-        setsid nohup bash -c "while true; do '$PROJ_DIR/tools/beeper.sh' beep $s; sleep '$interval'; done" \
+        mkdir -p "$PROJ_DIR/logs"
+        setsid nohup bash -c "while true; do '$PROJ_DIR/tools/beeper.sh' beep; sleep '$interval'; done" \
             >/dev/null 2>&1 &
         echo $! > "$PID_FILE"
         echo "beep loop started (pid $(cat "$PID_FILE"), every ${interval}s) — stop with: tools/beeper.sh stop"
@@ -72,5 +79,5 @@ case "$cmd" in
         fi
         ;;
     *)
-        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

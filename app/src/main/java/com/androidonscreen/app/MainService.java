@@ -63,6 +63,7 @@ import android.view.Display;
 
 import androidx.core.app.NotificationCompat;
 
+import com.androidonscreen.app.audio.AosAudio;
 import com.androidonscreen.app.capture.mediaprojection.MediaProjectionRequestActivity;
 import com.androidonscreen.app.capture.mediaprojection.MediaProjectionService;
 import com.androidonscreen.app.input.InputRequestActivity;
@@ -378,7 +379,17 @@ public class MainService extends Service {
             return false;
         }
         Log.i(TAG_AUTH_GATE, "start: password set (len " + password.length() + "), WiFi iface '" + wifiIface + "', port " + port + " — starting server");
-        return nativeVncStartServer(width, height, wifiIface, port, desktopName, password, httpRootDir);
+        boolean ok = nativeVncStartServer(width, height, wifiIface, port, desktopName, password, httpRootDir);
+        // M5A: bring up the audio WebSocket channel (VNC port + 1) alongside the VNC server.
+        // Never fatal: audio degrades to {"supported":false} on old Android / failed bind.
+        if (ok) {
+            try {
+                AosAudio.getInstance().startIfEnabled(this, port);
+            } catch (Exception e) {
+                Log.e("AOS-Audio", "startIfEnabled threw (audio disabled, VNC unaffected): " + e, e);
+            }
+        }
+        return ok;
     }
 
     /** M1 chokepoint: rebinds (subnet change) re-push the peer filter first. */
@@ -513,6 +524,11 @@ public class MainService extends Service {
         // remove all pending client reconnects
         mOutboundClientReconnectHandler.removeCallbacksAndMessages(null);
 
+        try {
+            AosAudio.getInstance().stop();
+        } catch (Exception e) {
+            Log.e("AOS-Audio", "onDestroy: audio stop threw: " + e);
+        }
         stopScreenCapture();
         vncStopServer();
         instance = null;

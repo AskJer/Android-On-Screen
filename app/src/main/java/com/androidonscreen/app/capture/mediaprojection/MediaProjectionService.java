@@ -48,6 +48,7 @@ import androidx.preference.PreferenceManager;
 
 import com.androidonscreen.app.Constants;
 import com.androidonscreen.app.Defaults;
+import com.androidonscreen.app.audio.AosAudio;
 import com.androidonscreen.app.MainService;
 import com.androidonscreen.app.R;
 import com.androidonscreen.app.Utils;
@@ -350,6 +351,13 @@ public class MediaProjectionService extends Service {
     }
 
     private void stopScreenCapture() {
+        // M5A: audio capture rides on this projection; stop it before the
+        // projection goes away (WS server stays up, announces supported:false).
+        try {
+            AosAudio.getInstance().onProjectionStopped();
+        } catch (Exception e) {
+            Log.e("AOS-Audio", "stopScreenCapture: audio hook threw: " + e);
+        }
         if (mImageReader != null) {
             //  Important: detach image reader's surface from virtual display before closing
             if (mVirtualDisplay != null) {
@@ -373,6 +381,15 @@ public class MediaProjectionService extends Service {
     }
 
     private void postResult(boolean isMediaProjectionEnabled) {
+        if (isMediaProjectionEnabled) {
+            // M5A: hand the live projection to the audio facade; if the WS
+            // server is already up it starts capture and notifies clients.
+            try {
+                AosAudio.getInstance().onProjectionReady(mMediaProjection);
+            } catch (Exception e) {
+                Log.e("AOS-Audio", "postResult: audio hook threw: " + e);
+            }
+        }
         Intent intent = new Intent(this, MainService.class);
         intent.setAction(MainService.ACTION_HANDLE_MEDIA_PROJECTION_RESULT);
         intent.putExtra(MainService.EXTRA_ACCESS_KEY, PreferenceManager.getDefaultSharedPreferences(this).getString(Constants.PREFS_KEY_SETTINGS_ACCESS_KEY, new Defaults(this).getAccessKey()));
@@ -386,6 +403,11 @@ public class MediaProjectionService extends Service {
      */
     public static boolean isMediaProjectionEnabled() {
         return instance != null && instance.mMediaProjection != null;
+    }
+
+    /** M5A: the live MediaProjection for AudioPlaybackCapture, or null. */
+    public static MediaProjection getMediaProjection() {
+        return instance != null ? instance.mMediaProjection : null;
     }
 
     public static void togglePortraitInLandscapeWorkaround() {

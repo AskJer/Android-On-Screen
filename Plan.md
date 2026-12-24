@@ -151,9 +151,10 @@ and ship complete corresponding source.
 - [x] App namespace/applicationId rebranded to **com.androidonscreen.app** (sources moved,
       JNI symbols rewritten, attribution headers preserved)
 - [x] Installed on test device via `tools/device.sh install`; app launches
-- [x] **Attention-beep channel working**: app plays res/raw/beep.wav when launched with
-      `--ez aos_beep true` (agent→owner signal; `AOS-Beep` logcat messages verified in
-      per-device capture file). tools/beeper.sh for the once-per-minute loop
+- [x] **Attention-beep channel working** — later simplified (2026-12-24): the app-side
+      beep (aos_beep extra + res/raw/beep.wav) was **removed at the owner's request**;
+      `tools/beeper.sh` now plays `tools/assets/beep.wav` directly on the host
+      (paplay/pw-play/ffplay/aplay fallback). The app no longer contains beep code.
 - [x] Confirm upstream stock behavior on device: VNC server start + built-in noVNC
       browser connection — **user-verified 2026-12-23**: full remote control (touch/mouse/
       keyboard) from a Linux browser at `http://192.168.0.164:5800/vnc.html?autoconnect=true`
@@ -234,17 +235,51 @@ and ship complete corresponding source.
 - [ ] Test matrix pass: Android 7+ representative devices; Chrome/Edge (Windows),
       Firefox/Chrome (Linux)
 
-### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[ ]`
+### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[~]`
+
+**M5A design (agent, 2026-12-24, implementation in progress):**
+- **Transport:** minimal RFC 6455 WebSocket server in Java (`AosAudioWebSocketServer`,
+  java.net sockets only) on **VNC port + 1** (5901 with default 5900). No WS library vendored:
+  candidate libs (Java-WebSocket = LGPL-3.0) are incompatible with our GPL-2.0-only choice, and
+  we control both endpoints, so a small auditable implementation is the right tradeoff here
+  (documented exception to "don't reinvent the wheel").
+- **Wire format:** on connect, server sends a JSON **text** frame
+  `{"type":"hello","supported":bool,"sampleRate":48000,"channels":2,"bits":16,"codec":"pcm_s16le"}`
+  then continuous **binary** frames of ~20 ms PCM (3840 B for 48 k/stereo/s16).
+- **Capture:** `AudioRecord` + `AudioPlaybackCaptureConfiguration` (top-level class, API 29+; builder-based API),
+  fed from the existing MediaProjection session (MediaProjectionService hook). Android 7–9:
+  WS server still runs but reports `supported:false` — the web player shows a muted badge.
+  Apps that opt out of capture (DRM) are simply not heard — platform behavior.
+- **Client:** `app/aos-audio.js` added to vendored noVNC assets + one injected `<script>` line
+  in vnc.html: connects `ws://<host>:<port+1>/`, jitter ring buffer, `AudioContext` playback,
+  resume-on-gesture (autoplay policy), status badge. Pure browser APIs, no new JS deps.
+- **Testing:** new T10 in the Node test client — hand-rolled WS handshake + frame reader,
+  asserts hello JSON + ≥1 binary PCM frame. JVM unit tests for the pure WS framing code.
+- **Lifecycle/toggle:** pref `audio` (default on) via existing settings; started with the VNC
+  server, stopped with it; `AOS-Audio` log tag throughout.
 Upstream droidVNC-NG has no audio channel. Decision: implement audio via
 **MediaProjection `AudioPlaybackCapture`** (Android 10+/API 29+; on Android 7–9 the
 feature degrades gracefully to no-audio, keeping the 7+ floor intact):
-- [ ] Capture audio through the existing MediaProjection session (extend the
-      projection grant; `AudioPlaybackCaptureConfiguration`)
-- [ ] Stream PCM/Opus over a **side binary WebSocket** channel (separate from RFB)
-- [ ] Patch/inject a small Web Audio player into the served noVNC page
-      (connect to the audio WS, play via AudioContext)
-- [ ] Settings toggle (default on where supported); `AOS-Audio` logging throughout
-- [ ] Unit/integration checks via the Node test client (audio WS handshake) + device logcat
+- [x] Capture audio through the existing MediaProjection session (extend the
+      projection grant; `AudioPlaybackCaptureConfiguration` builder) — `AosAudioCapturer`;
+      device-verified: "recording 48000 Hz, 2 ch, s16le", continuous "streamed N s" logs
+- [x] Minimal RFC 6455 WS server + framing unit tests — `AosAudioWebSocketServer`, `AosWsFrame`
+      (9 JVM unit tests green: RFC 6455 §1.3 acceptToken vector, round-trips, extended
+      lengths, mask strip, unmasked-frame rejection, incomplete-buffer nulls)
+- [x] Node test client T10 (audio WS handshake + PCM frames) — handshake 101 +
+      Sec-WebSocket-Accept verified on device; caught+fixed two real server bugs
+      (Upgrade token is a header not request-line; stale hello for late connectors →
+      mutable hello + `setHelloJson`)
+- [x] Stream PCM over a **side binary WebSocket** channel (separate from RFB) —
+      device-side streaming confirmed in logcat; end-to-end binary frame receipt via T10
+      pending the 2026-12-24 network change (see changelog)
+- [x] Patch/inject a small Web Audio player into the served noVNC page
+      (connect to the audio WS, play via AudioContext) — `app/aos-audio.js` + vnc.html script tag
+- [x] Settings toggle (default on where supported; `settings_audio` pref + Defaults field);
+      `AOS-Audio` logging throughout
+- [~] Full 10/10 test-client run — blocked 2026-12-24: test phone roamed to a different
+      subnet (Vannas_2G, 192.168.1.x) than the host (192.168.0.x); LAN-only policy working
+      as designed; owner beeped, awaiting network restoration to re-verify
 
 ### M5 — Nice-to-haves (backlog, discuss later) `[ ]`
 - mDNS name (`http://myphone.local:PORT`) so users don't need IPs
@@ -311,3 +346,20 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
   192.168.0.0/24]` installed, test client 9/9, ALLOW lines for both ports in logcat, and
   empty-password start REFUSED (`AOS-AuthGate`). WAN strip finished same day: reverse/repeater UI
   hidden + service refuses both actions; test client re-verified 9/9 afterwards. **M1 complete.**
+- **2026-12-24** — **Attention-beep moved off the app (owner request).** Removed the
+  `aos_beep` extra + `res/raw/beep.wav` + MediaPlayer code from MainActivity; `tools/beeper.sh`
+  now plays `tools/assets/beep.wav` directly on the host (paplay/pw-play/ffplay/aplay fallback).
+  The app no longer contains any beep code. Verified working from the host.
+- **2026-12-24** — **M5A audio streaming implemented (option a), device-verified up to the
+  final end-to-end run.** New package `audio/`: `AosWsFrame` (pure RFC 6455 codec, 9 JVM tests
+  green incl. spec acceptToken vector), `AosAudioWebSocketServer` (port = VNC+1, mutable hello,
+  broadcastText/broadcastPcm), `AosAudioCapturer` (AudioPlaybackCapture 48 k/stereo/s16),
+  `AosAudio` facade (prefs toggle `settings_audio`, projection hooks). Integration: MainService
+  starts audio in the `vncStartServer` chokepoint + stops in onDestroy; MediaProjectionService
+  notifies projection ready/stopped. Web side: `app/aos-audio.js` (Web Audio player, jitter
+  buffer, autoplay-gesture resume, status badge) injected into vendored vnc.html. Node test
+  client T10 added. On-device: WS handshake 101 + accept verified (T10 caught two real server
+  bugs, both fixed), capture recording confirmed ("48000 Hz, 2 ch, s16le" + periodic
+  "streamed N s"). **Blocked on final 10/10 run:** phone roamed onto Vannas_2G (192.168.1.x),
+  host is on 192.168.0.x — different subnets, LAN-only policy correctly isolating; owner
+  beeped via host beeper.sh, awaiting network fix to re-run.
