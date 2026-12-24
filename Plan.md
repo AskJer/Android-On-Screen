@@ -6,8 +6,9 @@
 **Project:** Remote-control all of my Android devices from Windows and Linux machines via a
 browser (VNC-style onscreen interface), LAN-only.
 
-**Status:** M0 complete, M1 (security core) complete — LAN-only peer filter + WiFi-only bind +
-password gate verified on-device (test client still 9/9); next up: M5A audio (option a)
+**Status:** M0 complete, M1 (security core) complete, **M5A audio complete** — test client
+10/10 on-device incl. audio WebSocket (T10: PCM frames flowing, 48 kHz/stereo/16-bit);
+remaining human check: hear audio in a real browser. Next up: M2–M5 backlog.
 
 ---
 
@@ -235,7 +236,7 @@ and ship complete corresponding source.
 - [ ] Test matrix pass: Android 7+ representative devices; Chrome/Edge (Windows),
       Firefox/Chrome (Linux)
 
-### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[~]`
+### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
 **M5A design (agent, 2026-12-24, implementation in progress):**
 - **Transport:** minimal RFC 6455 WebSocket server in Java (`AosAudioWebSocketServer`,
@@ -277,9 +278,9 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
       (connect to the audio WS, play via AudioContext) — `app/aos-audio.js` + vnc.html script tag
 - [x] Settings toggle (default on where supported; `settings_audio` pref + Defaults field);
       `AOS-Audio` logging throughout
-- [~] Full 10/10 test-client run — blocked 2026-12-24: test phone roamed to a different
-      subnet (Vannas_2G, 192.168.1.x) than the host (192.168.0.x); LAN-only policy working
-      as designed; owner beeped, awaiting network restoration to re-verify
+- [x] Full 10/10 test-client run — **achieved 2026-12-24 14:36**: T10 PASS, 5 binary frames
+      (38400 B), format 48000 Hz/2 ch/16 bit. (Earlier same-day blockage: phone roamed to a
+      different subnet, Vannas_2G; resolved when owner restored the network.)
 
 ### M5 — Nice-to-haves (backlog, discuss later) `[ ]`
 - mDNS name (`http://myphone.local:PORT`) so users don't need IPs
