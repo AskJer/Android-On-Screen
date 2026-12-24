@@ -21,6 +21,8 @@
 
 #include <jni.h>
 #include <android/log.h>
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include <errno.h>
 #include <ifaddrs.h>
@@ -36,6 +38,200 @@ rfbScreenInfoPtr theScreen;
 jclass theInputService;
 jclass theMainService;
 JavaVM *theVM;
+
+/* ============================================================================
+ * M1: LAN-only peer filter (Android-On-Screen security core).
+ *
+ * Java (LanGuard) computes the allowed CIDR table from the device's WiFi
+ * interface and pushes it via nativeVncSetPeerFilter(). The listener threads
+ * call aosPeerFilterHook() (registered as screen->peerFilterHook) right after
+ * accept(). Fail-closed: until a valid table has been pushed (count < 0), every
+ * peer is denied; any peer not covered by the table is denied.
+ * ==========================================================================*/
+#define AOS_PEER_FILTER_TAG "AOS-LanGuard"
+#define AOS_PEER_FILTER_MAX_CIDRS 24
+
+static struct {
+    /* -1 until Java pushes the table: deny everything (fail-closed) */
+    int count;
+    struct {
+        rfbBool isV6;
+        int prefix;
+        union {
+            struct in_addr v4;
+            struct in6_addr v6;
+        } net;
+    } cidrs[AOS_PEER_FILTER_MAX_CIDRS];
+} aosPeerFilter = { .count = -1 };
+
+static int aosCidrContainsV4(uint32_t peerBe, uint32_t netBe, int prefix) {
+    if (prefix < 0 || prefix > 32) return 0;
+    if (prefix == 0) return 1;
+    uint32_t maskBe = htonl(0xFFFFFFFFu << (32 - prefix));
+    return (peerBe & maskBe) == (netBe & maskBe);
+}
+
+static int aosCidrContainsV6(const struct in6_addr *peer, const struct in6_addr *net, int prefix) {
+    if (prefix < 0 || prefix > 128) return 0;
+    int fullBytes = prefix / 8, remBits = prefix % 8;
+    for (int i = 0; i < fullBytes; i++)
+        if (peer->s6_addr[i] != net->s6_addr[i]) return 0;
+    if (remBits > 0) {
+        uint8_t mask = (uint8_t) (0xFF << (8 - remBits));
+        if ((peer->s6_addr[fullBytes] & mask) != (net->s6_addr[fullBytes] & mask)) return 0;
+    }
+    return 1;
+}
+
+/* rfbScreenInfo::peerFilterHook — called from listenerRun() ("rfb") and
+   httpCheckFds() ("http") right after accept(). Return rfbTRUE to allow. */
+static rfbBool aosPeerFilterHook(rfbScreenInfoPtr screen, struct sockaddr *sa, int socklen, const char *context)
+{
+    (void) screen; (void) socklen;
+
+    if (aosPeerFilter.count < 0) {
+        __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
+                "peerFilter(%s): table not set yet, DENYING all peers (fail-closed)", context);
+        return FALSE;
+    }
+    if (sa == NULL) {
+        __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
+                "peerFilter(%s): no peer address, DENYING", context);
+        return FALSE;
+    }
+
+    if (sa->sa_family == AF_INET && socklen >= (int) sizeof(struct sockaddr_in)) {
+        uint32_t peerBe = ((struct sockaddr_in *) sa)->sin_addr.s_addr;
+        char peerStr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &peerBe, peerStr, sizeof(peerStr));
+        for (int i = 0; i < aosPeerFilter.count; i++) {
+            if (!aosPeerFilter.cidrs[i].isV6 &&
+                aosCidrContainsV4(peerBe, aosPeerFilter.cidrs[i].net.v4.s_addr, aosPeerFilter.cidrs[i].prefix)) {
+                __android_log_print(ANDROID_LOG_INFO, AOS_PEER_FILTER_TAG,
+                        "peerFilter(%s): ALLOW %s (cidr #%d)", context, peerStr, i);
+                return TRUE;
+            }
+        }
+        __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
+                "peerFilter(%s): DENY %s (not in LAN table)", context, peerStr);
+        return FALSE;
+    }
+
+#ifdef LIBVNCSERVER_HAVE_SOCKADDR_IN6
+    if (sa->sa_family == AF_INET6 && socklen >= (int) sizeof(struct sockaddr_in6)) {
+        const struct in6_addr *peer = &((struct sockaddr_in6 *) sa)->sin6_addr;
+        char peerStr[INET6_ADDRSTRLEN];
+        inet_ntop(AF_INET6, peer, peerStr, sizeof(peerStr));
+        for (int i = 0; i < aosPeerFilter.count; i++) {
+            if (aosPeerFilter.cidrs[i].isV6 &&
+                aosCidrContainsV6(peer, &aosPeerFilter.cidrs[i].net.v6, aosPeerFilter.cidrs[i].prefix)) {
+                __android_log_print(ANDROID_LOG_INFO, AOS_PEER_FILTER_TAG,
+                        "peerFilter(%s): ALLOW %s (cidr #%d)", context, peerStr, i);
+                return TRUE;
+            }
+        }
+        __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
+                "peerFilter(%s): DENY %s (not in LAN table)", context, peerStr);
+        return FALSE;
+    }
+#endif
+
+    __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
+            "peerFilter(%s): DENY unknown address family %d", context, (int) sa->sa_family);
+    return FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_androidonscreen_app_MainService_nativeVncSetPeerFilter(JNIEnv *env, __unused jobject thiz, jobjectArray cidrs)
+{
+    /* Parse "a.b.c.d/prefix" / "v6/prefix" entries with inet_pton. Fail-closed:
+       any malformed/oversized table resets to deny-all. */
+    jsize n = cidrs ? (*env)->GetArrayLength(env, cidrs) : 0;
+    if (n <= 0 || n > AOS_PEER_FILTER_MAX_CIDRS) {
+        __android_log_print(ANDROID_LOG_ERROR, AOS_PEER_FILTER_TAG,
+                "setPeerFilter: bad entry count %d (need 1..%d), setting DENY-ALL", (int) n, AOS_PEER_FILTER_MAX_CIDRS);
+        aosPeerFilter.count = -1;
+        return;
+    }
+
+    int placed = 0;
+    rfbBool ok = TRUE;
+    for (jsize i = 0; i < n && ok; i++) {
+        jstring js = (jstring) (*env)->GetObjectArrayElement(env, cidrs, i);
+        const char *s = js ? (*env)->GetStringUTFChars(env, js, NULL) : NULL;
+        if (!s) { ok = FALSE; if (js) (*env)->DeleteLocalRef(env, js); break; }
+
+        const char *slash = strchr(s, '/');
+        int prefix = -1;
+        struct in_addr v4;
+        struct in6_addr v6;
+        rfbBool isV6 = FALSE;
+
+        if (slash && slash[1]) {
+            char *end = NULL;
+            long p = strtol(slash + 1, &end, 10);
+            if (end && *end == '\0' && p >= 0 && p <= 128) prefix = (int) p;
+        }
+
+        if (strchr(s, ':')) {
+            isV6 = TRUE;
+            if (prefix <= 128) {
+                char netStr[128];
+                size_t len = (size_t) (slash ? (size_t) (slash - s) : strlen(s));
+                if (len < sizeof(netStr)) {
+                    memcpy(netStr, s, len);
+                    netStr[len] = '\0';
+                    if (inet_pton(AF_INET6, netStr, &v6) == 1) {
+                        aosPeerFilter.cidrs[placed].isV6 = TRUE;
+                        aosPeerFilter.cidrs[placed].prefix = prefix;
+                        aosPeerFilter.cidrs[placed].net.v6 = v6;
+                        placed++;
+                    }
+                }
+            }
+        } else if (prefix >= 0 && prefix <= 32) {
+            char netStr[64];
+            size_t len = slash ? (size_t) (slash - s) : strlen(s);
+            if (len < sizeof(netStr)) {
+                memcpy(netStr, s, len);
+                netStr[len] = '\0';
+                if (inet_pton(AF_INET, netStr, &v4) == 1) {
+                    aosPeerFilter.cidrs[placed].isV6 = FALSE;
+                    aosPeerFilter.cidrs[placed].prefix = prefix;
+                    aosPeerFilter.cidrs[placed].net.v4 = v4;
+                    placed++;
+                }
+            }
+        }
+
+        if (prefix < 0) {
+            __android_log_print(ANDROID_LOG_ERROR, AOS_PEER_FILTER_TAG,
+                    "setPeerFilter: entry %d '%s' unparseable, rejecting whole table (fail-closed)", (int) i, s);
+            ok = FALSE;
+        }
+        (*env)->ReleaseStringUTFChars(env, js, s);
+        (*env)->DeleteLocalRef(env, js);
+    }
+
+    if (!ok) {
+        aosPeerFilter.count = -1; // deny-all until a valid table is pushed
+        __android_log_print(ANDROID_LOG_ERROR, AOS_PEER_FILTER_TAG,
+                "setPeerFilter: table REJECTED, server now denies all peers");
+        return;
+    }
+
+    aosPeerFilter.count = placed;
+    __android_log_print(ANDROID_LOG_INFO, AOS_PEER_FILTER_TAG,
+            "setPeerFilter: table installed with %d entries", placed);
+    for (int i = 0; i < placed; i++) {
+        char buf[INET6_ADDRSTRLEN] = "?";
+        if (aosPeerFilter.cidrs[i].isV6)
+            inet_ntop(AF_INET6, &aosPeerFilter.cidrs[i].net.v6, buf, sizeof(buf));
+        else
+            inet_ntop(AF_INET, &aosPeerFilter.cidrs[i].net.v4, buf, sizeof(buf));
+        __android_log_print(ANDROID_LOG_INFO, AOS_PEER_FILTER_TAG, "  cidr[%d] = %s/%d", i, buf, aosPeerFilter.cidrs[i].prefix);
+    }
+}
 /* Back buffer that is rendered to, swapped with the screen's framebuffer when done */
 char *backBuffer;
 
@@ -395,7 +591,7 @@ JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncStopServe
 }
 
 
-JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncStartServer(JNIEnv *env, jobject thiz, jint width, jint height, jstring listenIf, jint port, jstring desktopname, jstring password, jstring httpRootDir) {
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_nativeVncStartServer(JNIEnv *env, jobject thiz, jint width, jint height, jstring listenIf, jint port, jstring desktopname, jstring password, jstring httpRootDir) {
 
     int argc = 0;
 
@@ -435,6 +631,9 @@ JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncStartServ
     theScreen->setXCutText = onCutText;
     theScreen->setXCutTextUTF8 = onCutTextUTF8;
     theScreen->newClientHook = onClientConnected;
+    /* M1: LAN-only peer filter — MUST be set before rfbInitServer() opens listeners.
+       Fail-closed until Java pushes the CIDR table. */
+    theScreen->peerFilterHook = aosPeerFilterHook;
 
     theScreen->port = port;
     theScreen->ipv6port = port;
@@ -686,7 +885,7 @@ JNIEXPORT jstring JNICALL Java_com_androidonscreen_app_MainService_vncGetBoundIP
     return (*env)->NewStringUTF(env, theScreen->listen6Interface ? theScreen->listen6Interface : "::");
 }
 
-JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncRebindInterface(JNIEnv *env, __unused jobject thiz, jstring listenIf, jint port) {
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_nativeVncRebindInterface(JNIEnv *env, __unused jobject thiz, jstring listenIf, jint port) {
     if (!theScreen) {
         return JNI_FALSE;
     }

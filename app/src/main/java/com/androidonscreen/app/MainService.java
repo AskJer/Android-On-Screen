@@ -38,6 +38,7 @@ import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
@@ -200,14 +201,10 @@ public class MainService extends Service {
         public void onLinkPropertiesChanged(@NonNull Network network, @NonNull LinkProperties lp) {
             if (!vncIsActive()) return;
 
-            // get whether interface-specific binding was wanted
-            Intent startIntent = MainServicePersistData.loadStartIntent(MainService.this);
-            String ifname = startIntent != null ? startIntent.getStringExtra(EXTRA_INTERFACE) : null;
-            if (ifname == null) {
-                ifname = PreferenceManager.getDefaultSharedPreferences(MainService.this)
-                        .getString(Constants.PREFS_KEY_SETTINGS_INTERFACE, mDefaults.getInterfaceName());
-            }
-            if (ifname.isEmpty()) return;                            // no interface specific binding wanted
+            // M1: we ALWAYS bind to the active WiFi interface (LAN-only policy), so watch
+            // the WiFi interface for IP changes regardless of what the settings say.
+            String ifname = getWifiInterfaceName();
+            if (ifname == null || ifname.isEmpty()) return;          // WiFi gone; nothing to rebind to
             if (!ifname.equals(lp.getInterfaceName())) return;       // not our bound interface
 
             //   null         -> this family is disabled, ignore it
@@ -283,12 +280,115 @@ public class MainService extends Service {
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
-    private native boolean vncStartServer(int width, int height, String listenInterface, int port, String desktopName, String password, String httpRootDir);
+    private native boolean nativeVncStartServer(int width, int height, String listenInterface, int port, String desktopName, String password, String httpRootDir);
     private native boolean vncStopServer();
     private native boolean vncIsActive();
     private native String vncGetBoundIPv4();
     private native String vncGetBoundIPv6();
-    private native boolean vncRebindInterface(String interfaceName, int port);
+    private native boolean nativeVncRebindInterface(String interfaceName, int port);
+    /* M1: push the LAN-only peer-filter CIDR table (see LanGuard) to the native filter.
+       Must be called BEFORE nativeVncStartServer()/nativeVncRebindInterface(); until a
+       valid table is set the native side denies every peer (fail-closed). */
+    private native void nativeVncSetPeerFilter(String[] cidrs);
+
+    // ================================================================================
+    // M1 security core — chokepoints. NOTHING may call the native server start/rebind
+    // except through these wrappers, which enforce:
+    //   1. hard password gate (empty password => refuse to start),
+    //   2. WiFi-only binding (the device's active WiFi interface, always),
+    //   3. LAN-only peer filter (LanGuard CIDR table pushed to native, fail-closed).
+    // ================================================================================
+    private static final String TAG_AUTH_GATE = "AOS-AuthGate";
+    private static final String TAG_LAN = "AOS-LanGuard";
+
+    /** @return the active WiFi network, or null if none is up. */
+    private Network getWifiNetwork() {
+        ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return null;
+        for (Network n : cm.getAllNetworks()) {
+            NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+            if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /** @return interface name of the active WiFi network (e.g. "wlan0"), or null. */
+    private String getWifiInterfaceName() {
+        Network wifi = getWifiNetwork();
+        if (wifi == null) return null;
+        ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        LinkProperties lp = cm != null ? cm.getLinkProperties(wifi) : null;
+        return lp != null ? lp.getInterfaceName() : null;
+    }
+
+    /**
+     * Compute the LAN-only peer-filter CIDR table for the WiFi interface and push it
+     * to the native filter. The table = device's WiFi IPv4 subnet(s) + fixed entries
+     * (loopback, link-local, ULA). Returns false if no WiFi network/link properties
+     * are available (caller must then refuse to start/rebind).
+     */
+    private boolean pushPeerFilter() {
+        Network wifi = getWifiNetwork();
+        if (wifi == null) {
+            Log.e(TAG_LAN, "pushPeerFilter: no active WiFi network, cannot build LAN table");
+            return false;
+        }
+        ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        LinkProperties lp = cm != null ? cm.getLinkProperties(wifi) : null;
+        if (lp == null) {
+            Log.e(TAG_LAN, "pushPeerFilter: no LinkProperties for WiFi network, cannot build LAN table");
+            return false;
+        }
+        List<String> addrs = new ArrayList<>();
+        List<Integer> prefixes = new ArrayList<>();
+        for (LinkAddress la : lp.getLinkAddresses()) {
+            InetAddress a = la.getAddress();
+            if (a instanceof Inet4Address) {
+                addrs.add(a.getHostAddress());
+                prefixes.add(la.getPrefixLength());
+            }
+        }
+        List<String> cidrs = LanGuard.allowedCidrs(addrs, prefixes);
+        Log.i(TAG_LAN, "pushPeerFilter: iface=" + lp.getInterfaceName() + " v4=" + addrs + " prefixes=" + prefixes + " -> table=" + cidrs);
+        nativeVncSetPeerFilter(cidrs.toArray(new String[0]));
+        return true;
+    }
+
+    /** M1 chokepoint: all VNC server starts go through here (see header comment). */
+    private boolean vncStartServer(int width, int height, String listenInterface, int port, String desktopName, String password, String httpRootDir) {
+        // 1. hard password gate
+        if (password == null || password.isEmpty()) {
+            Log.e(TAG_AUTH_GATE, "REFUSING to start server: no password set. The app requires a password for LAN connections.");
+            return false;
+        }
+        // 2. WiFi-only binding: always bind to the active WiFi interface, whatever the caller/prefs asked for
+        String wifiIface = getWifiInterfaceName();
+        if (wifiIface == null || wifiIface.isEmpty()) {
+            Log.e(TAG_AUTH_GATE, "REFUSING to start server: no active WiFi network (LAN-only policy, WiFi-only binding).");
+            return false;
+        }
+        if (listenInterface == null || !listenInterface.equals(wifiIface)) {
+            Log.i(TAG_LAN, "start: ignoring requested interface '" + listenInterface + "', binding WiFi interface '" + wifiIface + "' (LAN-only policy)");
+        }
+        // 3. LAN-only peer filter table, before the listeners open
+        if (!pushPeerFilter()) {
+            Log.e(TAG_AUTH_GATE, "REFUSING to start server: could not build LAN peer-filter table.");
+            return false;
+        }
+        Log.i(TAG_AUTH_GATE, "start: password set (len " + password.length() + "), WiFi iface '" + wifiIface + "', port " + port + " — starting server");
+        return nativeVncStartServer(width, height, wifiIface, port, desktopName, password, httpRootDir);
+    }
+
+    /** M1 chokepoint: rebinds (subnet change) re-push the peer filter first. */
+    private boolean vncRebindInterface(String interfaceName, int port) {
+        if (!pushPeerFilter()) {
+            Log.e(TAG_LAN, "rebind '" + interfaceName + "': refusing, could not rebuild LAN peer-filter table");
+            return false;
+        }
+        return nativeVncRebindInterface(interfaceName, port);
+    }
     private native long vncConnectReverse(String host, int port);
     private native long vncConnectRepeater(String host, int port, String repeaterIdentifier);
     public static native boolean vncNewFramebuffer(int width, int height);

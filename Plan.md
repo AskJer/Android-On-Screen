@@ -6,8 +6,8 @@
 **Project:** Remote-control all of my Android devices from Windows and Linux machines via a
 browser (VNC-style onscreen interface), LAN-only.
 
-**Status:** M0 complete — baseline verified end-to-end by a 9/9-passing zero-dependency RFB test client;
-next up: M1 security core + approved audio feature (option a)
+**Status:** M0 complete, M1 (security core) complete — LAN-only peer filter + WiFi-only bind +
+password gate verified on-device (test client still 9/9); next up: M5A audio (option a)
 
 ---
 
@@ -193,12 +193,28 @@ and ship complete corresponding source.
       output) — its absence from the prefilter had hidden the server-side evidence
       during the T6 debug loop.
 
-### M1 — Security requirements (R4, R5) `[ ]`
-- [ ] Hard password gate before server start (UI + service-level enforcement)
-- [ ] Bind only to active WiFi interface; drop non-WiFi binds
-- [ ] Same-subnet RFC 1918 peer filtering (both VNC port and web port)
-- [ ] Remove/neutralize WAN-oriented features (repeater mode, port-forward guidance)
-- [ ] Unit tests for the subnet/peer-filter logic
+### M1 — Security requirements (R4, R5) `[~]` — core done 2026-12-24, WAN-feature strip pending
+- [x] Hard password gate before server start — service-level enforcement via the `vncStartServer()`
+      chokepoint wrapper in MainService.java (`AOS-AuthGate` logs; empty password ⇒ refuse to start).
+      Verified on-device: start with `EXTRA_PASSWORD ''` ⇒ `REFUSING to start server: no password set`.
+      UI-side enforcement (prompt user to set one) folds into M2 URL-first UX.
+- [x] Bind only to active WiFi interface; drop non-WiFi binds — wrapper always resolves the active
+      WiFi interface via ConnectivityManager (`TRANSPORT_WIFI`) and overrides whatever the caller/prefs
+      requested; rebind watcher likewise tracks the WiFi interface only.
+- [x] Same-subnet peer filtering (both VNC port 5900 and web port 5800) — new pure-Java `LanGuard`
+      class computes the CIDR table (device's WiFi IPv4 subnet + fixed `127.0.0.0/8`, `::1/128`,
+      `fe80::/10`, `fc00::/7`); pushed to native via `nativeVncSetPeerFilter(String[])`. New
+      `peerFilterHook` in rfbScreenInfo, called right after accept() in main.c `listenerRun()`
+      ("rfb") and httpd.c `httpCheckFds()` ("http"). **Fail-closed**: table unset (count=-1) ⇒ deny
+      all; malformed table ⇒ deny all. Verified on-device: `peerFilter(rfb): ALLOW 192.168.0.196`
+      and `peerFilter(http): ALLOW 192.168.0.196` in logcat capture; 9/9 test client with filter active.
+      Note: policy = "same subnet as device's WiFi" (superset of RFC 1918 — also works on 172.16/12
+      and other private LANs, and on a public-subnet LAN if one ever shows up; still never off-LAN).
+- [ ] Remove/neutralize WAN-oriented features (repeater mode, reverse connections) — outbound-only
+      features in upstream; they bypass the inbound LAN filter, so they must go before release.
+- [x] Unit tests for the subnet/peer-filter logic — `LanGuardTest.kt`, 15 tests, all green
+      (same/other-subnet, loopback, ULA/link-local v6, cross-family, malformed-input fail-closed,
+      boundary prefixes).
 
 ### M2 — URL-first UX (R3) `[ ]`
 - [ ] Main screen: large live URL + copy button (+ QR code)
@@ -281,3 +297,15 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
   verified headlessly: auth → ServerInit → 1.27 MB Raw framebuffer → input injection
   (device-side InputService confirmation) → clean disconnect. Audio decision recorded:
   option (a) AudioPlaybackCapture, promoted to milestone M5A.
+- **2026-12-24** — **M1 security core implemented & verified on-device.** (1) `LanGuard.java`
+  (pure Java, JVM-unit-testable) computes the LAN CIDR table; `LanGuardTest.kt` 15/15 green.
+  (2) Native: `peerFilterHook` added to rfbScreenInfo (rfb.h), enforced right after accept() in
+  libvncserver main.c `listenerRun()` and httpd.c `httpCheckFds()`; fail-closed filter +
+  `nativeVncSetPeerFilter` JNI implemented in droidvnc-ng.c with `AOS-LanGuard` logging.
+  (3) MainService.java: single chokepoint — all native start/rebind renamed `native*` and wrapped
+  by Java `vncStartServer()`/`vncRebindInterface()` enforcing password gate, WiFi-only bind and
+  filter-table push; rebind watcher now tracks the WiFi interface. On-device verification:
+  `EXTRA_INTERFACE ''` auto-resolved to wlan0, table `[127.0.0.0/8, ::1/128, fe80::/10, fc00::/7,
+  192.168.0.0/24]` installed, test client 9/9, ALLOW lines for both ports in logcat, and
+  empty-password start REFUSED (`AOS-AuthGate`). Remaining M1 item: strip WAN-oriented outbound
+  features (repeater/reverse) before release.
