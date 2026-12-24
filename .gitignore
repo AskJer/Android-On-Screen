@@ -12,3 +12,6 @@
 /captures
 .externalNativeBuild
 .cxx
+
+# local logcat captures (per-device, prefiltered) — local artifacts, not committed
+logs/

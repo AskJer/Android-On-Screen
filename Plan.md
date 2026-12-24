@@ -149,6 +149,18 @@ and ship complete corresponding source.
 - [ ] Install on the test device (`tools/device.sh install`); confirm upstream stock
       behavior works: VNC client connection **and** built-in noVNC browser connection
 
+### Debugging workflow (applies to all milestones) `[~]`
+- [x] `tools/logcat-capture.sh` — persistent per-device logcat capture: background
+      stream per serial → `logs/logcat-<SERIAL>.log`, prefiltered via grep (anchored
+      tag match), `-T` prevents ring-buffer replay on restart. Subcommands:
+      start/stop/status/tail/clear. Capture for ZA223F9B62 is RUNNING now.
+- [x] `logs/` gitignored (local artifacts; may contain connection details)
+- [ ] **Logging convention (mandatory in all app code we write):** every diagnostic
+      uses `Log.d/w/e("AOS-<Component>", ...)` — e.g. `AOS-LanGuard`, `AOS-AuthGate`,
+      `AOS-UrlServer` — so our messages always survive the prefilter. Verbose debug
+      messages at decision points (connection accepted/blocked, auth attempts,
+      interface binds) are required, not optional.
+
 ### M1 — Security requirements (R4, R5) `[ ]`
 - [ ] Hard password gate before server start (UI + service-level enforcement)
 - [ ] Bind only to active WiFi interface; drop non-WiFi binds
@@ -197,6 +209,9 @@ and ship complete corresponding source.
 
 - **2026-12-23** — Initial plan: environment audit, component research
   (droidVNC-NG chosen), architecture, milestones M0–M5, open questions. Planning phase.
+- **2026-12-23** — Added `tools/logcat-capture.sh`: per-device prefiltered logcat
+  capture to `logs/` (gitignored), motivated by small ring buffers on older test
+  devices. Established `AOS-*` log-tag convention for all app code we write.
 - **2026-12-23** — Test device verified via adb (Moto G 5G 2024, serial ZA223F9B62,
   Android 15). Added `tools/device.sh`: serial-resolving adb wrapper used by all future
   build/install/debug calls so multi-device setups need no changes.
