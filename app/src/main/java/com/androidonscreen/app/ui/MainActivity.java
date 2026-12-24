@@ -59,6 +59,7 @@ import android.text.method.LinkMovementMethod;
 import android.text.method.PasswordTransformationMethod;
 import android.text.method.SingleLineTransformationMethod;
 import android.text.style.ClickableSpan;
+import android.media.MediaPlayer;
 import android.util.Log;
 import android.util.Pair;
 import android.util.TypedValue;
@@ -135,6 +136,31 @@ public class MainActivity extends AppCompatActivity {
     private Spinner mNetworkInterfaceSpinner;
     private ArrayAdapter<String> mNetworkInterfaceAdapter;
 
+    /** AOS: play the bundled attention beep when launched with the aos_beep extra. */
+    private void handleAosBeepExtra() {
+        Intent intent = getIntent();
+        boolean beepRequested = intent != null && intent.getBooleanExtra("aos_beep", false);
+        if (!beepRequested) {
+            Log.d("AOS-Beep", "launched without aos_beep extra; staying silent");
+            return;
+        }
+        Log.i("AOS-Beep", "aos_beep extra received; playing attention beep");
+        try {
+            MediaPlayer mp = MediaPlayer.create(this, R.raw.beep);
+            if (mp == null) {
+                Log.e("AOS-Beep", "MediaPlayer.create(R.raw.beep) returned null");
+                return;
+            }
+            mp.setOnCompletionListener(player -> {
+                Log.i("AOS-Beep", "beep playback completed");
+                player.release();
+            });
+            mp.start();
+        } catch (Exception e) {
+            Log.e("AOS-Beep", "beep playback failed", e);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -145,6 +171,12 @@ public class MainActivity extends AppCompatActivity {
             EdgeToEdge.enable(this);
         }
         setContentView(R.layout.activity_main);
+
+        // AOS attention-beep channel: the agent signals the owner by launching the app
+        // with `am start -n com.androidonscreen.app/.MainActivity --ez aos_beep true`
+        // (then force-stops it). The app is the sound player; normal user launches
+        // (no extra) stay silent. See Plan.md "Debugging workflow".
+        handleAosBeepExtra();
 
         final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         mDefaults = new Defaults(this);
