@@ -767,6 +767,12 @@ public class MainService extends Service {
         }
 
         if(ACTION_CONNECT_REVERSE.equals(intent.getAction())) {
+            // M1: WAN-oriented outbound mode disabled — reverse connections leave the
+            // LAN-only threat model. Refuse at the chokepoint even if the UI is bypassed.
+            Log.w(TAG_AUTH_GATE, "onStartCommand: REFUSING connect reverse (WAN-oriented feature disabled by LAN-only policy)");
+            return START_NOT_STICKY;
+        }
+        if(false) { // was: ACTION_CONNECT_REVERSE handling — disabled by M1, kept for reference
             Log.d(TAG, "onStartCommand: connect reverse, id " + intent.getStringExtra(EXTRA_REQUEST_ID));
             if(vncIsActive()) {
                 // run on worker thread
@@ -791,6 +797,12 @@ public class MainService extends Service {
         }
 
         if(ACTION_CONNECT_REPEATER.equals(intent.getAction())) {
+            // M1: WAN-oriented outbound mode disabled — repeater connections leave the
+            // LAN-only threat model. Refuse at the chokepoint even if the UI is bypassed.
+            Log.w(TAG_AUTH_GATE, "onStartCommand: REFUSING connect repeater (WAN-oriented feature disabled by LAN-only policy)");
+            return START_NOT_STICKY;
+        }
+        if(false) { // was: ACTION_CONNECT_REPEATER handling — disabled by M1, kept for reference
             Log.d(TAG, "onStartCommand: connect repeater, id " + intent.getStringExtra(EXTRA_REQUEST_ID));
 
             if(vncIsActive()) {

@@ -580,14 +580,19 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/main_activity_outbound_text"
-            android:padding="10dp"/>
+            android:padding="10dp"
+            android:visibility="gone"/>
 
+        <!-- Android-On-Screen M1: WAN-oriented outbound connect modes disabled.
+             Reverse/repeater connections leave the LAN-only threat model, so the
+             whole row is hidden and MainService refuses the actions. -->
         <LinearLayout
             android:id="@+id/outbound_buttons"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="10dp">
+            android:padding="10dp"
+            android:visibility="gone">
 
             <Button
                 android:id="@+id/reverse_vnc"

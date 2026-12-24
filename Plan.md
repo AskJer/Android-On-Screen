@@ -193,7 +193,7 @@ and ship complete corresponding source.
       output) — its absence from the prefilter had hidden the server-side evidence
       during the T6 debug loop.
 
-### M1 — Security requirements (R4, R5) `[~]` — core done 2026-12-24, WAN-feature strip pending
+### M1 — Security requirements (R4, R5) `[x]` — complete 2026-12-24
 - [x] Hard password gate before server start — service-level enforcement via the `vncStartServer()`
       chokepoint wrapper in MainService.java (`AOS-AuthGate` logs; empty password ⇒ refuse to start).
       Verified on-device: start with `EXTRA_PASSWORD ''` ⇒ `REFUSING to start server: no password set`.
@@ -210,8 +210,10 @@ and ship complete corresponding source.
       and `peerFilter(http): ALLOW 192.168.0.196` in logcat capture; 9/9 test client with filter active.
       Note: policy = "same subnet as device's WiFi" (superset of RFC 1918 — also works on 172.16/12
       and other private LANs, and on a public-subnet LAN if one ever shows up; still never off-LAN).
-- [ ] Remove/neutralize WAN-oriented features (repeater mode, reverse connections) — outbound-only
-      features in upstream; they bypass the inbound LAN filter, so they must go before release.
+- [x] Remove/neutralize WAN-oriented features (repeater mode, reverse connections) — outbound row
+      hidden in `activity_main.xml` and `MainService.onStartCommand` refuses `ACTION_CONNECT_REVERSE`/
+      `ACTION_CONNECT_REPEATER` at the chokepoint (`AOS-AuthGate` warn log). Verified on-device:
+      reverse intent with valid access key ⇒ `REFUSING connect reverse (WAN-oriented feature disabled)`.
 - [x] Unit tests for the subnet/peer-filter logic — `LanGuardTest.kt`, 15 tests, all green
       (same/other-subnet, loopback, ULA/link-local v6, cross-family, malformed-input fail-closed,
       boundary prefixes).
@@ -307,5 +309,5 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
   filter-table push; rebind watcher now tracks the WiFi interface. On-device verification:
   `EXTRA_INTERFACE ''` auto-resolved to wlan0, table `[127.0.0.0/8, ::1/128, fe80::/10, fc00::/7,
   192.168.0.0/24]` installed, test client 9/9, ALLOW lines for both ports in logcat, and
-  empty-password start REFUSED (`AOS-AuthGate`). Remaining M1 item: strip WAN-oriented outbound
-  features (repeater/reverse) before release.
+  empty-password start REFUSED (`AOS-AuthGate`). WAN strip finished same day: reverse/repeater UI
+  hidden + service refuses both actions; test client re-verified 9/9 afterwards. **M1 complete.**
