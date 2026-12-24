@@ -6,7 +6,8 @@
 **Project:** Remote-control all of my Android devices from Windows and Linux machines via a
 browser (VNC-style onscreen interface), LAN-only.
 
-**Status:** M0 in progress — repo bootstrapped, upstream vendored, GitHub connected
+**Status:** M0 complete — baseline verified end-to-end by a 9/9-passing zero-dependency RFB test client;
+next up: M1 security core + approved audio feature (option a)
 
 ---
 
@@ -159,7 +160,22 @@ and ship complete corresponding source.
       (device WiFi 192.168.0.164/24, same subnet as host 192.168.0.196 — direct LAN path,
       no adb-forward needed). Server checks from agent side: RFB banner on :5900, HTTP 200
       on :5800. **No audio in the browser session — expected**: droidVNC-NG streams screen +
-      input only; neither RFB nor upstream has an audio channel (see M5 audio options).
+      input only; neither RFB nor upstream has an audio channel (decision: add via M5A, option a).
+- [x] **Zero-dependency Node RFB test client** (`tools/test-client/`, logcat-style `AOS-NodeClient`
+      logging, `--hexdump` TX/RX tracing, run via `tools/test-client/run.sh` which resolves
+      serial/IP through `tools/device.sh`): **9/9 tests pass** against the live device —
+      T1 banner, T2 security handshake, T3 wrong-password rejection, T4 VNC DES auth,
+      T5 ServerInit, T6 full-framebuffer Raw update (1,266,368 bytes), T7 input injection
+      (verified device-side: `InputService` received keysym 0xffe1 + pointer event),
+      T8 noVNC page HTTP 200, T9 clean disconnect.
+- [x] **RFB wire-protocol lessons** (cost us a long debug loop; encoded as comments in the
+      test client so they are not re-learned): this libvncserver fork defines
+      `sz_rfbClientInitMsg = 1` (ClientInit is JUST the shared-flag byte — no type byte);
+      `rfbSetEncodings = 2` (type 0 is SetPixelFormat); PointerEvent = 6 bytes with NO pad
+      byte; KeyEvent = 8 bytes `[type=4, down@1, pad2, keysym@4]`; rect header = 12 bytes
+      (encoding at offset 8). Any stream desync makes the server kill the client after a
+      ~5 s `ReadExact` select timeout — the device-side `droidvnc-ng (native)` logcat is
+      the ground truth for diagnosing these.
 
 ### Debugging workflow (applies to all milestones) `[~]`
 - [x] `tools/logcat-capture.sh` — persistent per-device logcat capture: background
@@ -167,11 +183,15 @@ and ship complete corresponding source.
       tag match), `-T` prevents ring-buffer replay on restart. Subcommands:
       start/stop/status/tail/clear. Capture for ZA223F9B62 is RUNNING now.
 - [x] `logs/` gitignored (local artifacts; may contain connection details)
-- [ ] **Logging convention (mandatory in all app code we write):** every diagnostic
+- [x] **Logging convention (mandatory in all app code we write):** every diagnostic
       uses `Log.d/w/e("AOS-<Component>", ...)` — e.g. `AOS-LanGuard`, `AOS-AuthGate`,
       `AOS-UrlServer` — so our messages always survive the prefilter. Verbose debug
       messages at decision points (connection accepted/blocked, auth attempts,
-      interface binds) are required, not optional.
+      interface binds) are required, not optional. Convention in active use
+      (`AOS-NodeClient`, `AOS-Beep`, `AOS-Input`, `AOS-capture-test`); capture filter
+      extended 2026-12-24 to include the native `droidvnc-ng (native)` tag (rfbLog
+      output) — its absence from the prefilter had hidden the server-side evidence
+      during the T6 debug loop.
 
 ### M1 — Security requirements (R4, R5) `[ ]`
 - [ ] Hard password gate before server start (UI + service-level enforcement)
@@ -196,14 +216,21 @@ and ship complete corresponding source.
 - [ ] Test matrix pass: Android 7+ representative devices; Chrome/Edge (Windows),
       Firefox/Chrome (Linux)
 
+### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[ ]`
+Upstream droidVNC-NG has no audio channel. Decision: implement audio via
+**MediaProjection `AudioPlaybackCapture`** (Android 10+/API 29+; on Android 7–9 the
+feature degrades gracefully to no-audio, keeping the 7+ floor intact):
+- [ ] Capture audio through the existing MediaProjection session (extend the
+      projection grant; `AudioPlaybackCaptureConfiguration`)
+- [ ] Stream PCM/Opus over a **side binary WebSocket** channel (separate from RFB)
+- [ ] Patch/inject a small Web Audio player into the served noVNC page
+      (connect to the audio WS, play via AudioContext)
+- [ ] Settings toggle (default on where supported); `AOS-Audio` logging throughout
+- [ ] Unit/integration checks via the Node test client (audio WS handshake) + device logcat
+
 ### M5 — Nice-to-haves (backlog, discuss later) `[ ]`
 - mDNS name (`http://myphone.local:PORT`) so users don't need IPs
 - Optional TLS (self-signed warning tradeoff vs. LAN threat model)
-- Audio streaming (upstream doesn't do it). Options if we add it later:
-  (a) MediaProjection `AudioPlaybackCapture` (Android 10+/API 29 only — conflicts with
-  Android 7+ floor, so it would be a bonus feature that degrades gracefully to no-audio on
-  7–9) streamed as a separate binary WebSocket channel into the noVNC page via Web Audio;
-  (b) leave out of scope. **Awaiting user decision.**
 
 ---
 
@@ -245,3 +272,12 @@ and ship complete corresponding source.
   github.com/AskJer/Android-On-Screen. Rewrote README.md (project identity, architecture,
   credits); confirmed GPL-2.0-only licensing across components. Q1 resolved. Next: first
   debug build with local toolchain.
+- **2026-12-24** — **T6/T7 resolved; test client 9/9.** Root-caused the "no framebuffer
+  update" failure to three wire-format bugs in the new Node test client (ClientInit is a
+  single shared-flag byte in this fork; SetEncodings type is 2 not 0; PointerEvent has no
+  pad byte / KeyEvent type byte was 0), plus a rect-header parse bug (12 bytes, encoding
+  at offset 8). Key enabler: extended the logcat capture prefilter to the native
+  `droidvnc-ng (native)` tag — device-side rfbLog was the ground truth. Full pipeline now
+  verified headlessly: auth → ServerInit → 1.27 MB Raw framebuffer → input injection
+  (device-side InputService confirmation) → clean disconnect. Audio decision recorded:
+  option (a) AudioPlaybackCapture, promoted to milestone M5A.
