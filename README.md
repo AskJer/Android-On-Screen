@@ -127,7 +127,7 @@ The AI agent behind this project, running fully locally (no cloud AI services in
 | **Inference server** | llama.cpp (Unsloth's build) at `http://127.0.0.1:8080/v1` |
 | **GPU** | 2 × NVIDIA Quadro M4000 (8 GB each, 16 GB total VRAM) |
 | **CPU** | 2 × Intel Xeon E5-2643 v3 @ 3.40 GHz (12 cores / 24 threads) |
-| **RAM** | 128 GB DDR4 (owner-reported; OS shows 125 GiB usable) |
+| **RAM** | 128 GB DDR4 (verified: 16 × 8 GB DDR4-2133 modules; OS shows 125 GiB usable) |
 | **Host OS** | Linux Mint 22.3 (Zena), kernel 7.0.0-56-generic |
 
 Everything above was verified against the live host system on 2026-12-23.
