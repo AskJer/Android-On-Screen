@@ -138,10 +138,16 @@ and ship complete corresponding source.
 - [x] README.md rewritten for this project; GPL-2.0-only licensing confirmed consistent
       (root COPYING + libvncserver GPL-2.0; noVNC MPL-2.0 and libjpeg-turbo IJG/BSD kept
       as separate submodule files — compliant)
+- [x] Test device connected & verified via adb: **Moto G 5G (2024)**, serial
+      `ZA223F9B62`, Android 15 (SDK 35), arm64-v8a, WiFi IP 10.23.57.48
+- [x] Serial-based tooling: `tools/device.sh` — all adb calls in this project resolve
+      devices by serial (`-s SERIAL` / `ANDROID_SERIAL` / auto when exactly one attached);
+      multi-device ready with no code changes. Subcommands: list, info, ip, shell,
+      install, logcat
 - [ ] Build debug APK with local toolchain (Gradle wrapper + NDK 28); fix any
       JDK-25/AGP/SDK-version friction
-- [ ] Install on a test Android device; confirm upstream stock behavior works:
-      VNC client connection **and** built-in noVNC browser connection
+- [ ] Install on the test device (`tools/device.sh install`); confirm upstream stock
+      behavior works: VNC client connection **and** built-in noVNC browser connection
 
 ### M1 — Security requirements (R4, R5) `[ ]`
 - [ ] Hard password gate before server start (UI + service-level enforcement)
@@ -191,6 +197,9 @@ and ship complete corresponding source.
 
 - **2026-12-23** — Initial plan: environment audit, component research
   (droidVNC-NG chosen), architecture, milestones M0–M5, open questions. Planning phase.
+- **2026-12-23** — Test device verified via adb (Moto G 5G 2024, serial ZA223F9B62,
+  Android 15). Added `tools/device.sh`: serial-resolving adb wrapper used by all future
+  build/install/debug calls so multi-device setups need no changes.
 - **2026-12-23** — GitHub connected via SSH key (user: AskJer). Vendored droidVNC-NG
   v2.22.3 + submodules into repo; created `main`; pushed to
   github.com/AskJer/Android-On-Screen. Rewrote README.md (project identity, architecture,
