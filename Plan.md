@@ -364,3 +364,19 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
   "streamed N s"). **Blocked on final 10/10 run:** phone roamed onto Vannas_2G (192.168.1.x),
   host is on 192.168.0.x — different subnets, LAN-only policy correctly isolating; owner
   beeped via host beeper.sh, awaiting network fix to re-run.
+- **2026-12-24** — **M5A complete: test client 10/10 and browser audio pipeline fixed.**
+  After the phone returned to 192.168.0.x, the full run passed (T10: WS handshake + 5 binary
+  frames, 38400 bytes @ 48 kHz/stereo/s16). Owner then reported a browser error
+  (`NotSupportedError: createBuffer … 0 frames` at aos-audio.js:128): with
+  `ws.binaryType="arraybuffer"` the event data IS an ArrayBuffer, so the old `buf.buffer`/
+  `buf.length` access produced a zero-length Int16Array view. Fixed with a direct
+  `new Int16Array(ab)` + degenerate-chunk guard, hot-patched onto the running device via
+  run-as (avoiding a reinstall that could disturb the MediaProjection grant); device now
+  serves the fixed file. **Submodule follow-through:** `vnc.html`/`aos-audio.js` live behind
+  symlinks into the `noVNC/` submodule, so parent commit ab8550c did not actually capture
+  them (message overstated; tree is now consistent). Committed inside the submodule
+  (noVNC `1a1b502`: audio player + fix + vnc.html injection) and recorded the new submodule
+  SHA in the parent (`3ad9721`). Not pushed — owner has not requested a push, and pushing
+  noVNC changes would first require forking noVNC (ask owner if/when that comes up).
+  **Awaiting owner confirmation** that browser audio plays after a hard reload (Ctrl+Shift+R)
+  and a page click (autoplay gesture); status badge should read `audio: on`.
