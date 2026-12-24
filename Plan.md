@@ -6,7 +6,7 @@
 **Project:** Remote-control all of my Android devices from Windows and Linux machines via a
 browser (VNC-style onscreen interface), LAN-only.
 
-**Status:** Planning (nothing built yet)
+**Status:** M0 in progress — repo bootstrapped, upstream vendored, GitHub connected
 
 ---
 
@@ -129,10 +129,15 @@ and ship complete corresponding source.
 
 ## 5. Work Plan / Milestones
 
-### M0 — Repo bootstrap & baseline build `[ ]`
-- [ ] `git init` this folder; vendor droidVNC-NG v2.22.3 + submodules
-      (libvncserver, libjpeg-turbo, noVNC) as the project tree (upstream kept as a
-      `remote` for future merges — decision to confirm with owner)
+### M0 — Repo bootstrap & baseline build `[~]`
+- [x] `git init` this folder; vendor droidVNC-NG v2.22.3 + submodules
+      (libvncserver, libjpeg-turbo, noVNC) as the project tree; upstream kept as the
+      `upstream` remote, `origin` = git@github.com:AskJer/Android-On-Screen.git (SSH key auth)
+- [x] GitHub repo created at <https://github.com/AskJer/Android-On-Screen>; full upstream
+      history + Plan.md + new project README pushed to `main`
+- [x] README.md rewritten for this project; GPL-2.0-only licensing confirmed consistent
+      (root COPYING + libvncserver GPL-2.0; noVNC MPL-2.0 and libjpeg-turbo IJG/BSD kept
+      as separate submodule files — compliant)
 - [ ] Build debug APK with local toolchain (Gradle wrapper + NDK 28); fix any
       JDK-25/AGP/SDK-version friction
 - [ ] Install on a test Android device; confirm upstream stock behavior works:
@@ -172,7 +177,7 @@ and ship complete corresponding source.
 
 | # | Item | Notes / decision needed |
 |---|------|------------------------|
-| Q1 | **Fork strategy**: vendor full source tree here (recommended) vs. keep upstream as submodule + overlay diffs | Owner to confirm |
+| Q1 | ~~Fork strategy~~ — **RESOLVED**: vendored full source tree here; upstream kept as `upstream` remote for future merges | Done 2026-12-23 |
 | Q2 | JDK 25 vs. upstream AGP/Gradle versions | Resolve in M0; wrapper pinning fixes it |
 | Q3 | Min Android SDK version to keep | Upstream = Android 7+; recommend keeping 7+ unless a device of yours is older |
 | Q4 | Input injection needs the AccessibilityService toggle (user must enable once in Settings) — acceptable? | It's the standard non-root mechanism; upstream does the same |
@@ -186,3 +191,8 @@ and ship complete corresponding source.
 
 - **2026-12-23** — Initial plan: environment audit, component research
   (droidVNC-NG chosen), architecture, milestones M0–M5, open questions. Planning phase.
+- **2026-12-23** — GitHub connected via SSH key (user: AskJer). Vendored droidVNC-NG
+  v2.22.3 + submodules into repo; created `main`; pushed to
+  github.com/AskJer/Android-On-Screen. Rewrote README.md (project identity, architecture,
+  credits); confirmed GPL-2.0-only licensing across components. Q1 resolved. Next: first
+  debug build with local toolchain.

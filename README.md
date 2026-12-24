@@ -1,177 +1,123 @@
-# droidVNC-NG
+# Android-On-Screen
 
-[![Join the chat at https://gitter.im/droidVNC-NG/community](https://badges.gitter.im/droidVNC-NG/community.svg)](https://gitter.im/droidVNC-NG/community?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
+**Remote-control your Android devices from any Windows or Linux computer — with nothing
+but a web browser.**
 
-This is an Android VNC server using contemporary Android 7+ APIs. It therefore does not require
-root access. In reverence to the venerable [droid-VNC-server](https://github.com/oNaiPs/droidVncServer)
-it is called droidVNC-NG.
+Android-On-Screen turns an Android device into a VNC-style remote desktop that lives entirely
+on your local network. The device serves its own screen and input interface over HTTP; you
+open the URL it shows you in any modern browser on a computer connected to the same WiFi,
+authenticate with a password you set on the device, and you're in — full screen view plus
+mouse, keyboard, and touch control.
 
-If you have a general question, it's best to [ask in the community chat](https://gitter.im/droidVNC-NG/community). If your concern is about a bug or feature request instead, please use [the issue tracker](https://github.com/bk138/droidVNC-NG/issues).
+No accounts. No cloud. No client software on your computer. Nothing leaves your LAN.
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="80">](https://f-droid.org/packages/net.christianbeier.droidvnc_ng/)
-[<img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png"
-     alt="Get it on Google Play"
-     height="80">](https://play.google.com/store/apps/details?id=net.christianbeier.droidvnc_ng)
+> **Project status: early / planning.** This project is currently being assembled on top of
+> [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3. Core screen-sharing and
+> browser-control functionality works upstream today; the LAN-only enforcement, mandatory
+> password gate, and URL-first UX described below are tracked in
+> [Plan.md](Plan.md) and are being implemented as milestones M1–M2.
+
+## How it works
+
+```
+ Your computer (Windows/Linux, any modern browser)
+        │  http://<android-ip>:<port>   — same WiFi network only
+        ▼
+┌───────────────────────── Android device ─────────────────────────┐
+│  Built-in HTTP server → serves the noVNC HTML5 viewer +          │
+│  WebSocket↔TCP bridge (noVNC, MPL-2.0)                           │
+│           ▼                                                      │
+│  VNC server (libvncserver, GPL-2.0) — Tight/JPEG encodings,      │
+│  password authentication                                          │
+│           ▲                                                      │
+│  Screen capture: Android MediaProjection API                     │
+│  Input injection: Android AccessibilityService                   │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+Each Android device is its own server with its own URL. Control several devices by opening
+several browser tabs.
 
 ## Features
 
-* View your Android device remotely with optional screen scaling for better performance.
-* Remote-control your Android device with mouse and keyboard (for keyboard Latin-1 charset plus some special keys,
-  supporting any kind of UI widget on Android 14 and newer, on older devices into EditText widgets only).
-  To enable this, you need to activate the AccessibilityService for the app on your device.
-* Copy text from a VNC viewer and paste it to your Android device. Server-to-client copy & paste works
-  automatically for text selected in editable text fields or manually by sharing text to droidVNC-NG
-  via Android's Share-To functionality.
-* Use keyboard shortcuts to trigger 'Recent Apps' overview, Home, Back, Power, and volume controls.
-* Magnify/zoom the screen with Ctrl plus scroll wheel.
-* Transfer files between an Android device and computer using TightVNC viewer for Windows version 1.3.x.
-* Secure your connection with a password. Note that setting a password is mandatory
-  in case you want to access the server using MacOS's built-in Screen Sharing app.
-* Choose a custom port for the VNC server.
-* Start the server automatically when your Android device boots. On Android 11 and newer this also works with kiosk-mode
-  launchers and [lock task mode](https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode).
-* [Connect from your Android device to a listening VNC viewer](#reverse-vnc) without opening ports on your router.
-* [Connect to a UltraVNC-style Mode-2 repeater](#reverse-vnc) for remote access through a mediator server.
-* Pre-configure default settings via a JSON file or
-  [Mobile Device Management](https://developer.android.com/work/managed-configurations).
-* Discover your device automatically on the local network via Zeroconf/Bonjour.
-* See individual mouse pointers for each connected client on your device.
-* Control your Android device directly from any web browser using the built-in
-  [noVNC](https://github.com/novnc/noVNC) client — no separate VNC viewer required.
+Working today (inherited from the droidVNC-NG foundation):
 
-## How to use
+- Live screen streaming with optional server-side scaling
+- Remote mouse, keyboard, and touch control (input via AccessibilityService; enable once in
+  Android Settings)
+- Built-in noVNC browser client — no VNC viewer installation needed
+- Password-protected VNC authentication
+- Screen scaling, per-client cursors, clipboard sharing (text)
+- Keyboard shortcuts for Home / Back / Recents / Power / volume
+- Zeroconf/Bonjour device discovery, optional start-on-boot
 
-### Keyboard Shortcuts From a VNC Viewer
+Planned for this project (see [Plan.md](Plan.md)):
 
-* **Ctrl-Shift-Esc** triggers 'Recent Apps' overview
-* **Home/Pos1** acts as Home button
-* **End** acts as Power button
-* **Escape** acts as Back button
-* **Ctrl-Alt-PageUp** increases audio volume
-* **Ctrl-Alt-PageDown** decreases audio volume
+- **LAN-only enforcement** — bind to the WiFi interface only; accept connections solely from
+  devices on the same private (RFC 1918) subnet; no USB/adb, no hotspot/direct-connect mode,
+  no internet exposure paths
+- **Mandatory password** — the device refuses to start the server until a password is set
+- **URL-first UX** — the connection URL shown large on the Android screen (live-updating,
+  copyable, QR code), plus an on-device log of connection attempts
+- Rebranding and Windows/Linux walkthrough documentation
 
-### Within a Local Area Network
+## Requirements
 
-1. Install the app from either marketplace.
-2. Get it all the permissions required.
-3. Set a good password and consider turning the `Start on Boot` off.
-4. Connect to your local Wi-Fi. For accepting a connection your device should be connected to some Local Area Network that you can control, normally it is a router.
-5. Click `Start` and connect to your device.
+**Android device**
 
-### From The Internet
+- Android 7.0 (Nougat) or newer
+- Connected to WiFi on the same LAN as your computer
+- One-time setup: grant screen-capture consent (MediaProjection prompt each time the server
+  starts, per Android's privacy model) and enable the app's Accessibility Service for input
 
-**Disclaimer**: Anything else than password exchange is currently not encrypted, so use at your own risk!
+**Computer**
 
-If you want to accept incoming connections from VNC viewers:
+- Any modern browser: Chrome, Edge, or Firefox on Windows or Linux
+- Network access to the Android device on the local LAN (that's all)
 
-1. You should allow [Port Forwarding](https://en.wikipedia.org/wiki/Port_forwarding) in your router's Firewall settings. Either find a [UPnP](https://en.wikipedia.org/wiki/Universal_Plug_and_Play) supported app to open ports dynamically or log in to your router's settings (usually open 192.168.1.1 in your browser, some routers have password written on them).
-2. Find Port Forwarding, usually it's somewhere in **Network - Firewall - Port Forwards**.
-3. Create a new rule, this is an example from OpenWRT firmware.
-   
-   Name: **VNC forwarding**
-   
-   Protocol: **TCP**
-   
-   Source zone: **wan** may be "internet", "modem", something that suggests the external source.
-   
-   External port: **5900** by default or whatever you specified in the app.
-   
-   Destination zone: **lan** something that suggests local network.
-   
-   Internal IP address: your device's local IP address, leaving **any** is less secure. The device's address may change over time! You can look it up in your routers' connected clients info.
-   
-   Internal port: same as external port.
+## Building from source
 
-4. Apply the settings, sometimes it requires rebooting a router.
-5. Figure out your public address i.e. <https://www.hashemian.com/whoami/>.
-6. Use this address and port from above to connect to your device.
+You need:
 
-### Reverse VNC
+- JDK 17+ (developed against OpenJDK 25)
+- Android SDK with NDK (the native libraries — libvncserver, libjpeg-turbo — are compiled
+  for Android via the NDK)
+- Git with submodule support
 
-Here's how to connect to a listening VNC viewer or repeater without opening a server port:
-1. Leave the VNC port **blank**, which will get the Admin Panel to state the server **isn't** listening for incoming connections.
-2. Make outbound connections by choosing either "Connect to a **listening viewer**" or "Connect to a **repeater**".
-3. Optionally fill **Max. reconnect tries**. If you leave it empty, the default is **0** (no reconnect). Connections started from the [Intent Interface](doc/Intent-Interface.md) can set `EXTRA_RECONNECT_TRIES` instead.
+```bash
+git clone --recurse-submodules git@github.com:AskJer/Android-On-Screen.git
+cd Android-On-Screen
+./gradlew assembleDebug        # build the debug APK
+# APK lands in app/build/outputs/apk/debug/
+```
 
+Install on your device via `adb install` or by copying the APK, then grant the permissions
+the app requests on first launch.
 
-### How to Pre-seed Preferences
+## Credits & components
 
-DroidVNC-NG can be supplied with defaults for preferences that apply if preferences
-were not changed by the user.
+This project stands on the shoulders of excellent open-source software:
 
-See the [Preseed Preferences Docs](doc/Preseed-Preferences.md) for more details.
+| Component | Role | License |
+|-----------|------|---------|
+| [droidVNC-NG](https://github.com/bk138/droidVNC-NG) (Christian Beier) | Foundation: Android VNC server app (v2.22.3) | GPL-2.0-only |
+| [libvncserver](https://github.com/LibVNC/libvncserver) | VNC protocol server library | GPL-2.0 |
+| [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) | Fast JPEG encoding (Tight VNC) | IJG / BSD-style (see `libjpeg-turbo/LICENSE.md`) |
+| [noVNC](https://github.com/novnc/noVNC) | HTML5 browser VNC client (v1.3.0 submodule) | MPL-2.0 |
+| Android MediaProjection / AccessibilityService | Platform screen capture & input injection | — (Android SDK) |
 
-### Remote Control via the Intent Interface
+Full source for all components is included via git submodules, and this repository's
+complete corresponding source is always available per the GPL.
 
-droidVNC-NG features a remote control interface by means of Intents. This allows starting the VNC
-server from other apps or on certain events. It is designed to be working with automation apps
-like [MacroDroid](https://www.macrodroid.com/), [Automate](https://llamalab.com/automate/) or
-[Tasker](https://tasker.joaoapps.com/) as well as to be called from code.
+## License
 
-See the [Intent Interface Docs](doc/Intent-Interface.md) for more details.
+**GPL-2.0-only** — same license as the upstream droidVNC-NG project, which this repository
+vendors and modifies. See [COPYING](COPYING) for the full license text.
 
-## Building
+In short: you are free to use, modify, and redistribute this project, including commercially,
+provided that redistributed versions remain GPL-2.0 open source and include their source.
 
-* After cloning the repo, make sure you have the required git submodules set up via `git submodule update --init`.
-* Then simply build via Android Studio or `gradlew`.
- 
+## Roadmap
 
-## Contributing
-
-Contributions to the project are very welcome and encouraged! They can come in many forms.
-You can:
-
-  * Submit a feature request or bug report as an [issue](https://github.com/bk138/droidVNC-NG/issues).
-  * Provide info for [issues that require feedback](https://github.com/bk138/droidVNC-NG/labels/answer-needed).
-  * Add features or fix bugs via [pull requests](https://github.com/bk138/droidVNC-NG/pulls).
-    Please note [there's a list of issues](https://github.com/bk138/droidVNC-NG/labels/help%20wanted)
-	where contributions are especially welcome. Also, please adhere to the [contribution guidelines](CONTRIBUTING.md).
-
-
-## Notes
-
-* Requires at least Android 7.
-
-* [Since Android 10](https://developer.android.com/about/versions/10/privacy/changes#screen-contents),
-the permission to access the screen contents has to be given on each start and is not saved. You can,
-however, work around this by installing [adb](https://developer.android.com/studio/command-line/adb)
-(or simply Android Studio) on a PC, connecting the device running droidVNC-NG to that PC and running
-`adb shell cmd appops set net.christianbeier.droidvnc_ng PROJECT_MEDIA allow` once. Alternatively, if
-using the intent interface, you can also start with `net.christianbeier.droidvnc_ng.EXTRA_FALLBACK_SCREEN_CAPTURE`
-set to true.
-
-* You can also use adb to manually give input permission prior to app start via `adb shell settings put secure enabled_accessibility_services net.christianbeier.droidvnc_ng/.InputService:$(adb shell settings get secure enabled_accessibility_services)`.
-
-* If you are getting a black screen in a connected VNC viewer despite having given all permissions, it
-might be that your device does not support Android's MediaProjection API correctly. To find out, you can
-try screen recording with another app, [ScreenRecorder](https://gitlab.com/vijai/screenrecorder). If it
-fails as well, your device most likely does not support screen recording via MediaProjection. This is
-known to be the case for [Android-x86](https://www.android-x86.org).
-
-* In case you happen to have a board with an Ethernet interface and experience strange hangs during a
-VNC session, setting the interface to a slower speed might help. This workaround can be applied with
-[mii-tool](https://github.com/bk138/droidVNC-NG/issues/121#issuecomment-2150790814), for instance.
-
-* If you see a a floating button similar to [this](https://user-images.githubusercontent.com/6049993/194750108-a808b9c3-2bc6-4cdd-ba40-b9c59476a456.jpg)
-on your screen after enabling accessibility, make sure you have the "shortcut" option in accessibility settings
-turned to off.
-
-* Due to [limitations in Android API](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/media/java/android/media/projection/MediaProjectionConfig.java#122),
-  secondary displays are not supported.
-
-* On some Android TVs, mouse input is not routed through. This seems to be an OS issue caused by the
-  manufacturer's build config. You can still navigate the TV user interface via a VNC viewer by using
-  cursor keys and Enter.
-
-* Starting with Android 16, [app components can opt-out of of accepting input from AccessibilityService](https://android-developers.googleblog.com/2025/12/enhancing-android-security-stop-malware.html),
-  so these will not be getting input from droidVNC-NG.
-
-* On Android 7 to 9, typing text into text fields with active autocomplete, most notably the
-  Google search box, may come out in the wrong order, e.g. typing `hallo` yields `ollah`. This is
-  an issue in the respective apps in combination with remote input and only occurs on these
-  Android versions.
-
-
-
+See [Plan.md](Plan.md) for the living roadmap: environment audit, milestone plan (M0–M5),
+architecture decisions, and open questions.
