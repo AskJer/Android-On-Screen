@@ -26,6 +26,9 @@ ExternalProject_Add(ep-libjpeg-turbo
         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
         -DANDROID_ABI=${ANDROID_ABI}
         -DANDROID_PLATFORM=${ANDROID_PLATFORM}
+        # AOS: forward the parent's ninja so the sub-project's CMake can find its
+        # build program (AGP's CMake ships ninja, but ExternalProject doesn't inherit PATH)
+        -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
         -DCMAKE_POLICY_DEFAULT_CMP0057=NEW # needed for IN_LIST
         -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
         -DCMAKE_ASM_FLAGS=${CMAKE_ASM_FLAGS} # as per https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/BUILDING.md#building-libjpeg-turbo-for-android

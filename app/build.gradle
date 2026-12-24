@@ -8,7 +8,10 @@ android {
     compileSdk 37
 
     defaultConfig {
-        applicationId "net.christianbeier.droidvnc_ng"
+        applicationId "com.androidonscreen.app"
+        // Pin to the NDK installed on the build host (AOS project decision; avoids
+        // AGP downloading a different default NDK revision).
+        ndkVersion "28.2.13676358"
         minSdk 24
         targetSdk 36
         versionCode 68
@@ -43,7 +46,7 @@ android {
             path 'src/main/cpp/CMakeLists.txt'
         }
     }
-    namespace 'net.christianbeier.droidvnc_ng'
+    namespace 'com.androidonscreen.app'
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
@@ -71,7 +74,7 @@ abstract class GenerateKeysyms extends DefaultTask {
 
     @TaskAction
     void generate() {
-        def pkgDir = new File(outputDir.get().asFile, 'net/christianbeier/droidvnc_ng/input')
+        def pkgDir = new File(outputDir.get().asFile, 'com/androidonscreen/app/input')
         pkgDir.mkdirs()
         // Parse `#define XK_<Name> 0x<hex>` lines, keeping header order and the first of any
         // duplicate macro name.
@@ -104,7 +107,7 @@ abstract class GenerateKeysyms extends DefaultTask {
 
         def sb = new StringBuilder()
         sb << '/* Generated from libvncserver rfb/keysym.h -- do not edit. */\n'
-        sb << 'package net.christianbeier.droidvnc_ng.input\n\n'
+        sb << 'package com.androidonscreen.app.input\n\n'
         sb << '/**\n'
         sb << " * Keysym name table generated at build time from libvncserver's rfb/keysym.h, laid out the way\n"
         sb << ' * libxkbcommon\'s ks_tables.h is. [NAMES] is every XK_ name ("XK_" prefix stripped) concatenated\n'

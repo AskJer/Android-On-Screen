@@ -355,8 +355,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void __unused * reserved) {
     */
     JNIEnv *env = NULL;
     (*theVM)->GetEnv(theVM, (void**) &env, JNI_VERSION_1_6); // this will always succeed in JNI_OnLoad()
-    theInputService = (*env)->NewGlobalRef(env, (*env)->FindClass(env, "net/christianbeier/droidvnc_ng/InputService"));
-    theMainService = (*env)->NewGlobalRef(env, (*env)->FindClass(env, "net/christianbeier/droidvnc_ng/MainService"));
+    theInputService = (*env)->NewGlobalRef(env, (*env)->FindClass(env, "com/androidonscreen/app/InputService"));
+    theMainService = (*env)->NewGlobalRef(env, (*env)->FindClass(env, "com/androidonscreen/app/MainService"));
 
     rfbLog = logcat_info;
     rfbErr = logcat_err;
@@ -366,7 +366,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void __unused * reserved) {
 }
 
 
-JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(__unused JNIEnv *env, __unused jobject thiz) {
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncStopServer(__unused JNIEnv *env, __unused jobject thiz) {
 
     if(!theScreen)
         return JNI_FALSE;
@@ -395,7 +395,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
 }
 
 
-JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncStartServer(JNIEnv *env, jobject thiz, jint width, jint height, jstring listenIf, jint port, jstring desktopname, jstring password, jstring httpRootDir) {
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncStartServer(JNIEnv *env, jobject thiz, jint width, jint height, jstring listenIf, jint port, jstring desktopname, jstring password, jstring httpRootDir) {
 
     int argc = 0;
 
@@ -415,7 +415,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
         if(!cDesktopName) {
             __android_log_print(ANDROID_LOG_ERROR, TAG, "vncStartServer: failed getting desktop name from JNI");
             theScreen->desktopName = strdup("Android"); // vncStopServer() must have something to correctly free()
-            Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+            Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
             return JNI_FALSE;
         }
         theScreen->desktopName = strdup(cDesktopName);
@@ -427,7 +427,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
     backBuffer = (char*)calloc(width * height * 4, 1);
     if(!theScreen->frameBuffer || !backBuffer) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "vncStartServer: failed allocating framebuffer");
-        Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+        Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
         return JNI_FALSE;
     }
     theScreen->ptrAddEvent = onPointerEvent;
@@ -445,7 +445,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
         int rc = set_listener_addresses(theScreen, cListenIf, port);
         (*env)->ReleaseStringUTFChars(env, listenIf, cListenIf);
         if (rc != 0) {
-            Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+            Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
             return JNI_FALSE;
         }
     }
@@ -459,13 +459,13 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
         char **passwordList = calloc(2, sizeof(char **));
         if(!passwordList) {
             __android_log_print(ANDROID_LOG_ERROR, TAG, "vncStartServer: failed allocating password list");
-            Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+            Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
             return JNI_FALSE;
         }
         const char *cPassword = (*env)->GetStringUTFChars(env, password, NULL);
         if(!cPassword) {
             __android_log_print(ANDROID_LOG_ERROR, TAG, "vncStartServer: failed getting password from JNI");
-            Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+            Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
             return JNI_FALSE;
         }
         passwordList[0] = strdup(cPassword);
@@ -479,7 +479,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
         const char *cHttpRootDir = (*env)->GetStringUTFChars(env, httpRootDir, NULL);
         if(!cHttpRootDir) {
             __android_log_print(ANDROID_LOG_ERROR, TAG, "vncStartServer: failed getting http root dir from JNI");
-            Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+            Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
             return JNI_FALSE;
         }
         theScreen->httpDir = strdup(cHttpRootDir);
@@ -492,7 +492,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
         /* Only fail if both address families failed to initialize */
         if (theScreen->listenSock == RFB_INVALID_SOCKET && theScreen->listen6Sock == RFB_INVALID_SOCKET) {
             __android_log_print(ANDROID_LOG_ERROR, TAG, "vncStartServer: failed starting (%s)", strerror(errno));
-            Java_net_christianbeier_droidvnc_1ng_MainService_vncStopServer(env, thiz);
+            Java_com_androidonscreen_app_MainService_vncStopServer(env, thiz);
             return JNI_FALSE;
         }
     }
@@ -505,7 +505,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncS
 }
 
 // The MainService run this on a worker thread, in the worst case blocking for rfbMaxClientWait
-JNIEXPORT jlong JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncConnectReverse(JNIEnv *env, __unused jobject thiz, jstring host, jint port)
+JNIEXPORT jlong JNICALL Java_com_androidonscreen_app_MainService_vncConnectReverse(JNIEnv *env, __unused jobject thiz, jstring host, jint port)
 {
     if(!theScreen || !theScreen->frameBuffer)
         return 0;
@@ -524,7 +524,7 @@ JNIEXPORT jlong JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncConn
 }
 
 // The MainService run this on a worker thread, in the worst case blocking for rfbMaxClientWait
-JNIEXPORT jlong JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncConnectRepeater(JNIEnv *env, __unused jobject thiz, jstring host, jint port, jstring repeaterIdentifier)
+JNIEXPORT jlong JNICALL Java_com_androidonscreen_app_MainService_vncConnectRepeater(JNIEnv *env, __unused jobject thiz, jstring host, jint port, jstring repeaterIdentifier)
 {
     if(!theScreen || !theScreen->frameBuffer)
         return 0;
@@ -549,7 +549,7 @@ JNIEXPORT jlong JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncConn
 }
 
 
-JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncNewFramebuffer(__unused JNIEnv *env, __unused jobject thiz, jint width, jint height)
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncNewFramebuffer(__unused JNIEnv *env, __unused jobject thiz, jint width, jint height)
 {
     char *oldfb, *newfb;
 
@@ -577,7 +577,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncN
     return JNI_TRUE;
 }
 
-JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncUpdateFramebuffer(JNIEnv *env, jobject  __unused thiz, jobject buf, jint rowStride)
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncUpdateFramebuffer(JNIEnv *env, jobject  __unused thiz, jobject buf, jint rowStride)
 {
     void *cBuf = (*env)->GetDirectBufferAddress(env, buf);
     jlong bufSize = (*env)->GetDirectBufferCapacity(env, buf);
@@ -629,7 +629,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncU
     return JNI_TRUE;
 }
 
-JNIEXPORT jint JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGetFramebufferWidth(__unused JNIEnv *env, jobject __unused thiz)
+JNIEXPORT jint JNICALL Java_com_androidonscreen_app_MainService_vncGetFramebufferWidth(__unused JNIEnv *env, jobject __unused thiz)
 {
     if(!theScreen || !theScreen->frameBuffer)
         return -1;
@@ -637,7 +637,7 @@ JNIEXPORT jint JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGetFr
     return theScreen->width;
 }
 
-JNIEXPORT jint JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGetFramebufferHeight(__unused JNIEnv *env, jobject __unused thiz)
+JNIEXPORT jint JNICALL Java_com_androidonscreen_app_MainService_vncGetFramebufferHeight(__unused JNIEnv *env, jobject __unused thiz)
 {
     if(!theScreen || !theScreen->frameBuffer)
         return -1;
@@ -645,7 +645,7 @@ JNIEXPORT jint JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGetFr
     return theScreen->height;
 }
 
-JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncIsActive(__unused JNIEnv *env, __unused jobject thiz) {
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncIsActive(__unused JNIEnv *env, __unused jobject thiz) {
     return theScreen && rfbIsActive(theScreen);
 }
 
@@ -657,7 +657,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncI
  *                    interface goes down while others (16) keep it
  *   an IP string  -- IPv4 enabled and actually listening
  */
-JNIEXPORT jstring JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGetBoundIPv4(JNIEnv *env, __unused jobject thiz) {
+JNIEXPORT jstring JNICALL Java_com_androidonscreen_app_MainService_vncGetBoundIPv4(JNIEnv *env, __unused jobject thiz) {
     if (!theScreen || theScreen->port == -1) return NULL;  // IPv4 disabled
     int val = 0;
     socklen_t len = sizeof(val);
@@ -676,7 +676,7 @@ JNIEXPORT jstring JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGe
  *                    interface goes down while others (16) keep it
  *   an IP string  -- IPv6 enabled and actually listening
  */
-JNIEXPORT jstring JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGetBoundIPv6(JNIEnv *env, __unused jobject thiz) {
+JNIEXPORT jstring JNICALL Java_com_androidonscreen_app_MainService_vncGetBoundIPv6(JNIEnv *env, __unused jobject thiz) {
     if (!theScreen || theScreen->ipv6port == -1) return NULL;  // IPv6 disabled
     int val = 0;
     socklen_t len = sizeof(val);
@@ -686,7 +686,7 @@ JNIEXPORT jstring JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncGe
     return (*env)->NewStringUTF(env, theScreen->listen6Interface ? theScreen->listen6Interface : "::");
 }
 
-JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncRebindInterface(JNIEnv *env, __unused jobject thiz, jstring listenIf, jint port) {
+JNIEXPORT jboolean JNICALL Java_com_androidonscreen_app_MainService_vncRebindInterface(JNIEnv *env, __unused jobject thiz, jstring listenIf, jint port) {
     if (!theScreen) {
         return JNI_FALSE;
     }
@@ -712,7 +712,7 @@ JNIEXPORT jboolean JNICALL Java_net_christianbeier_droidvnc_1ng_MainService_vncR
 }
 
 JNIEXPORT void JNICALL
-Java_net_christianbeier_droidvnc_1ng_MainService_vncSendCutText(JNIEnv *env, __unused jclass clazz,
+Java_com_androidonscreen_app_MainService_vncSendCutText(JNIEnv *env, __unused jclass clazz,
                                                                 jstring text) {
     if (!theScreen || !text)
         return;
@@ -756,12 +756,12 @@ Java_net_christianbeier_droidvnc_1ng_MainService_vncSendCutText(JNIEnv *env, __u
 }
 
 JNIEXPORT jstring JNICALL
-Java_net_christianbeier_droidvnc_1ng_MainService_vncGetRemoteHost(JNIEnv *env, __unused jobject thiz, jlong client) {
+Java_com_androidonscreen_app_MainService_vncGetRemoteHost(JNIEnv *env, __unused jobject thiz, jlong client) {
     return (*env)->NewStringUTF(env, ((rfbClientPtr)client)->host);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_net_christianbeier_droidvnc_1ng_MainService_vncDisconnect(__unused JNIEnv *env, __unused jobject thiz, jlong client) {
+Java_com_androidonscreen_app_MainService_vncDisconnect(__unused JNIEnv *env, __unused jobject thiz, jlong client) {
     rfbBool found = FALSE;
     rfbClientIteratorPtr iterator;
     rfbClientPtr cl;
@@ -778,7 +778,7 @@ Java_net_christianbeier_droidvnc_1ng_MainService_vncDisconnect(__unused JNIEnv *
 }
 
 JNIEXPORT jint JNICALL
-Java_net_christianbeier_droidvnc_1ng_MainService_vncGetDestinationPort(__unused JNIEnv *env,
+Java_com_androidonscreen_app_MainService_vncGetDestinationPort(__unused JNIEnv *env,
                                                                        __unused jobject thiz,
                                                                        jlong client) {
     int port = -1;
@@ -796,7 +796,7 @@ Java_net_christianbeier_droidvnc_1ng_MainService_vncGetDestinationPort(__unused 
 }
 
 JNIEXPORT jstring JNICALL
-Java_net_christianbeier_droidvnc_1ng_MainService_vncGetRepeaterId(JNIEnv *env,
+Java_com_androidonscreen_app_MainService_vncGetRepeaterId(JNIEnv *env,
                                                                   __unused jobject thiz,
                                                                   jlong client) {
     return (*env)->NewStringUTF(env, ((rfbClientPtr)client)->repeaterId);
