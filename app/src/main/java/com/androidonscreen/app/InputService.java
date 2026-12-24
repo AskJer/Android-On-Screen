@@ -300,10 +300,21 @@ public class InputService extends AccessibilityService {
                 Log.d(TAG, "onAccessibilityEvent: " + event);
             }
 
+			// AOS-Input fix (upstream NPE): some system events (e.g. TYPE_VIEW_SELECTED from
+			// SystemUI quick-settings) arrive with a null/recycled source node. Upstream called
+			// Objects.requireNonNull(event.getSource()) here and threw a caught NPE on every
+			// such event. Nothing to track for sourceless events -- skip them gracefully.
+			AccessibilityNodeInfo source = event.getSource();
+			if (source == null) {
+				Log.d(TAG, "AOS-Input: event without source node (type=" + event.getEventType()
+						+ ", pkg=" + event.getPackageName() + "), skipping display tracking");
+				return;
+			}
+
 			int displayId;
-			if (Build.VERSION.SDK_INT >= 30) {
+			if (Build.VERSION.SDK_INT >= 30 && source.getWindow() != null) {
 				// be display-specific
-				displayId = Objects.requireNonNull(event.getSource()).getWindow().getDisplayId();
+				displayId = source.getWindow().getDisplayId();
 			} else {
 				// assume default display
 				displayId = Display.DEFAULT_DISPLAY;
@@ -319,16 +330,17 @@ public class InputService extends AccessibilityService {
 			}
 
 			// and put new one
-			mKeyboardFocusNodes.put(displayId, event.getSource());
+			mKeyboardFocusNodes.put(displayId, source);
 
 			// send any text selection over to the client as cut text
 			if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
-					&& Objects.requireNonNull(event.getSource()).getTextSelectionStart() != event.getSource().getTextSelectionEnd()) {
+					&& source.getTextSelectionStart() != source.getTextSelectionEnd()
+					&& source.getText() != null) {
 				// #385: a backwards selection (e.g. Shift+Left) reports start > end, so clamp with
 				// min/max -- subSequence(start, end) would otherwise throw StringIndexOutOfBounds.
-				int selStart = event.getSource().getTextSelectionStart();
-				int selEnd = event.getSource().getTextSelectionEnd();
-				CharSequence selection = event.getSource().getText().subSequence(Math.min(selStart, selEnd), Math.max(selStart, selEnd));
+				int selStart = source.getTextSelectionStart();
+				int selEnd = source.getTextSelectionEnd();
+				CharSequence selection = source.getText().subSequence(Math.min(selStart, selEnd), Math.max(selStart, selEnd));
 				MainService.vncSendCutText(selection.toString());
 			}
 		} catch (Exception e) {

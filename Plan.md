@@ -144,10 +144,22 @@ and ship complete corresponding source.
       devices by serial (`-s SERIAL` / `ANDROID_SERIAL` / auto when exactly one attached);
       multi-device ready with no code changes. Subcommands: list, info, ip, shell,
       install, logcat
-- [ ] Build debug APK with local toolchain (Gradle wrapper + NDK 28); fix any
-      JDK-25/AGP/SDK-version friction
-- [ ] Install on the test device (`tools/device.sh install`); confirm upstream stock
-      behavior works: VNC client connection **and** built-in noVNC browser connection
+- [x] Build debug APK with local toolchain — **BUILD SUCCESSFUL** (Gradle 9.8.0/AGP 9.5.1/
+      JDK 25 all compatible; fixes: NDK pinned to 28.2.13676358, CMAKE_MAKE_PROGRAM
+      forwarded to libjpeg-turbo ExternalProject so ninja is found)
+- [x] App namespace/applicationId rebranded to **com.androidonscreen.app** (sources moved,
+      JNI symbols rewritten, attribution headers preserved)
+- [x] Installed on test device via `tools/device.sh install`; app launches
+- [x] **Attention-beep channel working**: app plays res/raw/beep.wav when launched with
+      `--ez aos_beep true` (agent→owner signal; `AOS-Beep` logcat messages verified in
+      per-device capture file). tools/beeper.sh for the once-per-minute loop
+- [x] Confirm upstream stock behavior on device: VNC server start + built-in noVNC
+      browser connection — **user-verified 2026-12-23**: full remote control (touch/mouse/
+      keyboard) from a Linux browser at `http://192.168.0.164:5800/vnc.html?autoconnect=true`
+      (device WiFi 192.168.0.164/24, same subnet as host 192.168.0.196 — direct LAN path,
+      no adb-forward needed). Server checks from agent side: RFB banner on :5900, HTTP 200
+      on :5800. **No audio in the browser session — expected**: droidVNC-NG streams screen +
+      input only; neither RFB nor upstream has an audio channel (see M5 audio options).
 
 ### Debugging workflow (applies to all milestones) `[~]`
 - [x] `tools/logcat-capture.sh` — persistent per-device logcat capture: background
@@ -187,7 +199,11 @@ and ship complete corresponding source.
 ### M5 — Nice-to-haves (backlog, discuss later) `[ ]`
 - mDNS name (`http://myphone.local:PORT`) so users don't need IPs
 - Optional TLS (self-signed warning tradeoff vs. LAN threat model)
-- Audio streaming (upstream doesn't do it; likely out of scope)
+- Audio streaming (upstream doesn't do it). Options if we add it later:
+  (a) MediaProjection `AudioPlaybackCapture` (Android 10+/API 29 only — conflicts with
+  Android 7+ floor, so it would be a bonus feature that degrades gracefully to no-audio on
+  7–9) streamed as a separate binary WebSocket channel into the noVNC page via Web Audio;
+  (b) leave out of scope. **Awaiting user decision.**
 
 ---
 
@@ -209,12 +225,21 @@ and ship complete corresponding source.
 
 - **2026-12-23** — Initial plan: environment audit, component research
   (droidVNC-NG chosen), architecture, milestones M0–M5, open questions. Planning phase.
+- **2026-12-23** — First debug APK built successfully; namespace rebranded to
+  com.androidonscreen.app; installed on ZA223F9B62; attention-beep channel verified
+  end-to-end (app = sound player, launched via adb with aos_beep extra).
 - **2026-12-23** — Added `tools/logcat-capture.sh`: per-device prefiltered logcat
   capture to `logs/` (gitignored), motivated by small ring buffers on older test
   devices. Established `AOS-*` log-tag convention for all app code we write.
 - **2026-12-23** — Test device verified via adb (Moto G 5G 2024, serial ZA223F9B62,
   Android 15). Added `tools/device.sh`: serial-resolving adb wrapper used by all future
   build/install/debug calls so multi-device setups need no changes.
+- **2026-12-23** — **End-to-end success**: user controlled the test device from a desktop
+  browser via the app's built-in noVNC page (full remote control). Agent verified ports
+  (:5900 RFB banner, :5800 HTTP 200). Fixed upstream NPE in `InputService.onAccessibilityEvent`
+  (null source node events from SystemUI now skipped with `AOS-Input` log instead of throwing
+  a caught NPE on every event). Audio absence confirmed as an upstream limitation, logged in
+  M5 backlog for a user decision.
 - **2026-12-23** — GitHub connected via SSH key (user: AskJer). Vendored droidVNC-NG
   v2.22.3 + submodules into repo; created `main`; pushed to
   github.com/AskJer/Android-On-Screen. Rewrote README.md (project identity, architecture,
