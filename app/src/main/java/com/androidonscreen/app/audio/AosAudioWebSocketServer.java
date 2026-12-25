@@ -200,20 +200,24 @@ public class AosAudioWebSocketServer {
             out.write(response.getBytes(StandardCharsets.US_ASCII));
             out.flush();
 
-            synchronized (mClients) {
-                mClients.add(s);
-            }
-            registered = true;
             // Browsers send nothing on an idle audio WS (no app-level pings), so a
             // read timeout here would drop healthy connections every 15 s — observed
             // flapping with the M5B mute policy. Idle is normal; dead clients are
             // reaped by failed writes in broadcastPcm/broadcastText instead.
             s.setSoTimeout(0);
+
+            // hello frame describes the audio format. It MUST go out before the
+            // client joins the broadcast group: onClientJoined() can trigger the
+            // M5B mute-policy broadcast, and a client that receives a mute frame
+            // before its hello desynchronises players (and our T10 test).
+            sendFrame(out, AosWsFrame.OP_TEXT, mHelloJson.getBytes(StandardCharsets.UTF_8));
+
+            synchronized (mClients) {
+                mClients.add(s);
+            }
+            registered = true;
             Log.i(TAG, "WS client connected: " + peer + " (now " + clientCount() + ")");
             if (mClientJoinedListener != null) mClientJoinedListener.onClientJoined();
-
-            // hello frame describes the audio format
-            sendFrame(out, AosWsFrame.OP_TEXT, mHelloJson.getBytes(StandardCharsets.UTF_8));
 
             // read loop: close/ping are protocol; TEXT frames carry small JSON
             // commands from the browser player (e.g. {"cmd":"mute","on":true})

@@ -556,7 +556,15 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void __unused * reserved) {
 
     rfbLog = logcat_info;
     rfbErr = logcat_err;
-    rfbMaxClientWait = 5000;
+    // Time the server waits for any client read before dropping the connection
+    // (used by rfbReadExact as a global fallback; per-screen maxClientWait wins if set).
+    // Upstream libvncserver default is 20000 ms. droidVNC-NG used 5000 ms because
+    // vncConnectReverse/vncConnectRepeater block a worker thread for up to this long,
+    // but those WAN features are disabled in this fork (M1, LAN-only), so we can be
+    // generous: a real user may take much longer to read the password dialog and
+    // type credentials in a browser (e.g. noVNC). 30000 ms keeps connections alive
+    // through slow typing while still reclaiming abandoned sockets promptly.
+    rfbMaxClientWait = 30000;
 
     return JNI_VERSION_1_6;
 }

@@ -438,8 +438,16 @@ async function t10AudioWs() {
 		}
 
 		// --- hello frame (text JSON) ---
-		const hello = await readWsFrame(sock, rx, 'T10 hello', 10000);
-		if (hello.opcode !== 0x1) throw new Error(`expected text hello frame, got opcode ${hello.opcode}`);
+		// Tolerate other text frames (e.g. M5B mute-policy broadcasts) that may
+		// precede the hello; skip until we find a frame shaped like the hello.
+		let hello = null;
+		for (;;) {
+			const f = await readWsFrame(sock, rx, 'T10 hello', 10000);
+			if (f.opcode !== 0x1) { D(`T10: skipping non-text frame opcode=${f.opcode}`); continue; }
+			const j = JSON.parse(f.payload.toString('utf8'));
+			if (j && typeof j.type === 'string' && j.type === 'hello') { hello = f; break; }
+			D(`T10: skipping non-hello text frame: ${f.payload.toString('utf8')}`);
+		}
 		const info = JSON.parse(hello.payload.toString('utf8'));
 		D('T10: hello = ' + JSON.stringify(info));
 		const helloOk = info && typeof info.type === 'string' && typeof info.supported === 'boolean' && typeof info.codec === 'string';

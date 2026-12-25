@@ -3,8 +3,9 @@
 > **Road-map document.** Both the human and the agent reference and update this file as
 > the project moves forward. Status legend: `[ ]` todo · `[~]` in progress · `[x]` done.
 
-**Project:** Remote-control all of my Android devices from Windows and Linux machines via a
-browser (VNC-style onscreen interface), LAN-only.
+**Project:** Remote-control all of my Android devices from any modern web browser — Windows,
+macOS (Apple Mac), Linux, Chromebook, other phones/tablets, even smart TVs with browsers —
+via a VNC-style onscreen interface, LAN-only.
 
 **Status:** M0 complete, M1 (security core) complete, **M5A audio complete** (owner-verified
 in a real browser), **M5B silence-phone-while-streaming complete** (owner-verified: browser-only
@@ -17,7 +18,7 @@ audio while connected, phone audio restored on disconnect). Next up: M2–M5 bac
 | # | Requirement |
 |---|-------------|
 | R1 | Android app streams screen + accepts remote input (mouse/keyboard/touch) — VNC style |
-| R2 | Client side = **modern web browser only** (Chrome/Edge/Firefox on Windows & Linux). No client software to install |
+| R2 | Client side = **modern web browser only** — Windows, macOS, Linux, Chromebook, phones/tablets, smart TVs; Chrome/Edge/Firefox/Safari/etc. No client software to install |
 | R3 | Browser reaches the Android device at a **web URL** (`http://<device-ip>:<port>`) shown on the Android screen |
 | R4 | Android user must **set a password** before any connection is allowed; browser user authenticates with it |
 | R5 | **LAN-only**: connections accepted only from devices on the same LAN as the Android's WiFi (RFC 1918: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) |
@@ -85,7 +86,8 @@ pair, or minor Gradle wrapper bumps. All fixes stay inside this repo.
    live-updated when the WiFi IP changes; optional QR code for fast desktop entry;
    clear "connection blocked (not your LAN)" feedback in logs.
 4. **Project identity & docs**: rebrand, GPL-compatible licensing preserved (see 3.4),
-   README with LAN setup walkthrough for Windows & Linux users.
+   README with LAN setup walkthrough for any modern-browser device (Windows, macOS, Linux,
+   Chromebook, phones, smart TVs).
 
 ### 3.3 Alternatives considered & rejected
 
@@ -110,7 +112,8 @@ and ship complete corresponding source.
 ## 4. Target Architecture
 
 ```
- Windows/Linux machine (any modern browser — nothing installed)
+ Any modern-browser device (Windows / macOS / Linux / Chromebook / phone / tablet / TV —
+ nothing installed)
         │  http://192.168.x.y:PORT   (same LAN, WiFi)
         ▼
 ┌───────────────────────────── Android device ─────────────────────────────┐
@@ -231,10 +234,11 @@ and ship complete corresponding source.
 
 ### M4 — Packaging & docs `[ ]`
 - [ ] Rebrand (name/icon), release signing setup (debug for now, release keys later)
-- [ ] README: LAN walkthrough for Windows & Linux browser users + Android setup
+- [ ] README: LAN walkthrough for any modern-browser device (Windows, macOS, Linux,
+      Chromebook, phones/tablets, smart TVs) + Android setup
 - [ ] License compliance audit (GPL notices, submodule licenses) 
-- [ ] Test matrix pass: Android 7+ representative devices; Chrome/Edge (Windows),
-      Firefox/Chrome (Linux)
+- [ ] Test matrix pass: Android 7+ representative devices; Chrome/Edge/Firefox (Windows),
+      Chrome/Firefox (Linux), Safari (macOS/iOS), Chrome (Android), TV browser (best-effort)
 
 ### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
@@ -429,3 +433,25 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
       "implementation in progress" note on M5A; fixed a changelog line-join; resolved open
       questions Q2/Q3/Q4/Q7 (Q5 annotated with the grant-persistence observation). M2/M3/M4
       and the M5 backlog remain genuinely open.
+- **2026-12-24** — **Credentials-timeout fix (owner-reported: noVNC dialog died ~5 s in).**
+  Root cause confirmed empirically, not just by code reading: `rfbMaxClientWait = 5000` in
+  `droidvnc-ng.c` JNI_OnLoad bounds every `rfbReadExact`; the browser (noVNC) lands on the
+  Tight-channel security path (type 16) where the VNC-auth response is read *synchronously*
+  in the security handler, so a user who takes >5 s typing a password got their connection
+  dropped (logcat 12-24 18:17: `ReadExact: select timeout` exactly 5.0 s after challenge).
+  Raw-TCP clients never hit this (blocking recv, select-timeout path unreachable) — which is
+  why only browsers were affected. Raised to 30000 ms (upstream libvncserver default 20000;
+  the reverse/repeater worker-thread constraint that motivated 5000 is moot since M1
+  disabled those WAN features). New probe `tools/test-client/auth-timeout-probe.js`
+  (WebSocket transport, faithful to the browser path) verified: pre-fix drop at 4.3 s,
+  post-fix tolerance 29.3 s. Full client suite re-run: 10/10.
+- **2026-12-24** — **Audio WS hello-ordering fix (found by T10 regression).** The audio WS
+  server added new clients to the broadcast group *before* sending their hello frame, so the
+  M5B mute-policy broadcast triggered by `onClientJoined` could overtake the hello and
+  desync players/tests. Reordered: hello → join group → notify listener. Test client T10
+  also hardened to skip non-hello text frames. Suite back to 10/10.
+- **2026-12-24** — **Docs: universal-browser scope (owner request).** README + Plan.md now
+  present Android-On-Screen as "any screen with a modern web browser": Windows, macOS
+  (Apple Mac), Linux, Chromebook, Android/iOS phones & tablets, and smart TVs with browsers
+  (with an honest caveat about TV browser limitations). R2, architecture diagram, M4 test
+  matrix, and walkthrough wording broadened to match.

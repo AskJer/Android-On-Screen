@@ -25,16 +25,18 @@ Everything above was verified against the live host system on 2026-12-23.
 
 # Android-On-Screen
 
-**Remote-control your Android devices from any Windows or Linux computer — with nothing
-but a web browser.**
+**Remote-control your Android devices from any modern web browser screen — Windows, macOS
+(Apple Mac), Linux, Chromebook, Android or iOS phones and tablets, even smart TVs with
+browsers — with nothing but the browser.**
 
-Android-On-Screen turns an Android device into a VNC-style remote desktop that lives entirely
-on your local network. The device serves its own screen and input interface over HTTP; you
-open the URL it shows you in any modern browser on a computer connected to the same WiFi,
-authenticate with a password you set on the device, and you're in — full screen view plus
+Android-On-Screen means *any* screen with a modern web browser. The Android device serves
+its own screen and input interface over HTTP; you open the URL it shows you in your browser
+of choice — on a Windows PC, a Mac, a Linux box, a Chromebook, another phone or tablet,
+or a smart TV with a browser — as long as it's connected to the same WiFi network, then
+authenticate with a password you set on the device, and you're in: full screen view plus
 mouse, keyboard, and touch control.
 
-No accounts. No cloud. No client software on your computer. Nothing leaves your LAN.
+No accounts. No cloud. No client software to install on your device. Nothing leaves your LAN.
 
 > **Project status: early / planning.** This project is currently being assembled on top of
 > [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3. Core screen-sharing and
@@ -45,7 +47,8 @@ No accounts. No cloud. No client software on your computer. Nothing leaves your 
 ## How it works
 
 ```
- Your computer (Windows/Linux, any modern browser)
+ Your device (Windows / macOS / Linux / Chromebook / phone / tablet / smart TV —
+              anything with a modern web browser)
         │  http://<android-ip>:<port>   — same WiFi network only
         ▼
 ┌───────────────────────── Android device ─────────────────────────┐
@@ -84,7 +87,7 @@ Planned for this project (see [Plan.md](Plan.md)):
 - **Mandatory password** — the device refuses to start the server until a password is set
 - **URL-first UX** — the connection URL shown large on the Android screen (live-updating,
   copyable, QR code), plus an on-device log of connection attempts
-- Rebranding and Windows/Linux walkthrough documentation
+- Rebranding and universal-browser walkthrough documentation
 
 ## Requirements
 
@@ -95,10 +98,15 @@ Planned for this project (see [Plan.md](Plan.md)):
 - One-time setup: grant screen-capture consent (MediaProjection prompt each time the server
   starts, per Android's privacy model) and enable the app's Accessibility Service for input
 
-**Computer**
+**Controlling device** — anything with a modern web browser:
 
-- Any modern browser: Chrome, Edge, or Firefox on Windows or Linux
+- Windows, macOS (Apple Mac), Linux, Chromebook — Chrome, Edge, Firefox, Safari, Brave, Opera…
+- Android and iOS/iPadOS phones and tablets — use the browser you already have
+- Smart TVs with a built-in browser (works, but TV browsers vary widely in performance and
+  keyboard support — treat them as a convenience, not the primary experience)
 - Network access to the Android device on the local LAN (that's all)
+
+If it renders modern web pages, it can drive your Android device.
 
 ## Building from source
 
