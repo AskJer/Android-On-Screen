@@ -6,9 +6,9 @@
 **Project:** Remote-control all of my Android devices from Windows and Linux machines via a
 browser (VNC-style onscreen interface), LAN-only.
 
-**Status:** M0 complete, M1 (security core) complete, **M5A audio complete** — test client
-10/10 on-device incl. audio WebSocket (T10: PCM frames flowing, 48 kHz/stereo/16-bit);
-remaining human check: hear audio in a real browser. Next up: M2–M5 backlog.
+**Status:** M0 complete, M1 (security core) complete, **M5A audio complete** (owner-verified
+in a real browser), **M5B silence-phone-while-streaming complete** (owner-verified: browser-only
+audio while connected, phone audio restored on disconnect). Next up: M2–M5 backlog.
 
 ---
 
@@ -282,6 +282,36 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
       (38400 B), format 48000 Hz/2 ch/16 bit. (Earlier same-day blockage: phone roamed to a
       different subnet, Vannas_2G; resolved when owner restored the network.)
 
+### M5B — Silence the phone while streaming (owner request 2026-12-24) `[x]`
+
+Owner heard audio on BOTH the phone and the browser and asked to silence the phone while a
+browser session is active. Key platform fact (verified against AOSP behavior + three prior
+art projects — NectarLink `PhoneQuiet`, PhoneCast, AARE `PhoneMute`): **AudioPlaybackCapture
+taps the playback mix at fixed volume, before device volume is applied**, so zeroing
+`STREAM_MUSIC` silences the phone's speaker WITHOUT affecting the browser stream. (The stream
+MUTE FLAG must not be used — muting silences both the speaker and the capture.)
+
+- [x] `AosPhoneMute` — save `STREAM_MUSIC` volume (committed prefs marker) → set 0; restore
+      only if still 0 (user-raised volume wins); `recover()` on `MainService.onCreate` repairs
+      a phone left silent by a killed session. `MODIFY_AUDIO_SETTINGS` permission added.
+- [x] Automatic policy in `AosAudio` (facade): mute when (setting on AND capture active AND
+      ≥1 WS client connected); un-mute when any condition clears, on `stop()`, and on
+      projection loss. WS server gained `ClientJoinedListener` + TEXT-frame command dispatch.
+- [x] Browser control: `aos-audio.js` adds a "phone: 🔇/🔊" button sending
+      `{"cmd":"mute","on":bool}` (per-session override); device broadcasts authoritative
+      `{"type":"mute","on":bool}` so all players sync.
+- [x] App settings UI: new "Audio Streaming" + "Silence Phone While Streaming" switches in
+      MainActivity (the `settings_audio` pref previously had no UI at all); mute row tracks
+      the audio row; live re-evaluation via `onMuteSettingChanged()` (same process).
+- [x] **Bug found & fixed during verification:** the WS server's 15 s read timeout dropped
+      healthy idle browser connections every 15 s (browsers send nothing on an idle WS) —
+      pre-M5B this caused subtle audio dropouts + reconnects; post-M5B it flapped the phone
+      volume. Fix: `setSoTimeout(0)` after handshake; dead clients reaped by failed writes in
+      broadcast. Verified: 90+ s stable connection, continuous streaming.
+- [x] **Owner-verified end-to-end:** "Connecting through the browser, audio only comes out of
+      the browsing device. Closing the browser tab, the audio comes out of the Android device."
+      Logcat evidence: connect → `SILENCING phone (media volume 15 → 0)`; disconnect → restore.
+
 ### M5 — Nice-to-haves (backlog, discuss later) `[ ]`
 - mDNS name (`http://myphone.local:PORT`) so users don't need IPs
 - Optional TLS (self-signed warning tradeoff vs. LAN threat model)
@@ -379,4 +409,17 @@ feature degrades gracefully to no-audio, keeping the 7+ floor intact):
   SHA in the parent (`3ad9721`). Not pushed — owner has not requested a push, and pushing
   noVNC changes would first require forking noVNC (ask owner if/when that comes up).
   **Awaiting owner confirmation** that browser audio plays after a hard reload (Ctrl+Shift+R)
-  and a page click (autoplay gesture); status badge should read `audio: on`.
+  and a page click (autoplay gesture); status badge should read `audio: on`.- **2026-12-24** — **M5B complete, owner-verified: browser-only audio while connected.**
+  Owner confirmed browser audio after hard reload, then asked to silence the phone while a
+  browser session is active. Implemented `AosPhoneMute` (save `STREAM_MUSIC` → 0 → restore,
+  with committed crash-recovery marker + `MainService.onCreate` repair) exploiting the fact
+  that AudioPlaybackCapture taps the mix at fixed volume before device volume is applied.
+  Automatic policy in `AosAudio` (mute when capture active + ≥1 WS client; unmute on
+  disconnect/stop/projection-loss), browser mute-override button over the existing WS TEXT
+  channel, and two new settings switches (Audio Streaming + Silence Phone While Streaming —
+  the former had no UI before). Found and fixed a latent bug during verification: the WS
+  server's 15 s read timeout dropped idle browser connections every 15 s (audio dropouts
+  pre-M5B, volume flapping post-M5B) — now `setSoTimeout(0)` post-handshake, dead clients
+  reaped by failed broadcast writes. Verified live: connect → `SILENCING (15 → 0)`, 90+ s
+  stable stream, disconnect → restore. Owner: "audio only comes out of the browsing device"
+  while connected; phone audio returns when the tab closes.

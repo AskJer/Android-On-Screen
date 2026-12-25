@@ -50,7 +50,19 @@ public class AosAudioWebSocketServer {
         void onClientGone();
     }
 
+    /** Called after a client completes the handshake and is registered (facade mute policy). */
+    public interface ClientJoinedListener {
+        void onClientJoined();
+    }
+
+    /** Called with the text payload of any TEXT frame a client sends (M5B mute commands). */
+    public interface ClientCommandListener {
+        void onClientCommand(String text);
+    }
+
     private ClientGoneListener mClientGoneListener;
+    private ClientJoinedListener mClientJoinedListener;
+    private ClientCommandListener mClientCommandListener;
 
     public AosAudioWebSocketServer(String helloJson) {
         mHelloJson = helloJson;
@@ -58,6 +70,14 @@ public class AosAudioWebSocketServer {
 
     public void setClientGoneListener(ClientGoneListener l) {
         mClientGoneListener = l;
+    }
+
+    public void setClientJoinedListener(ClientJoinedListener l) {
+        mClientJoinedListener = l;
+    }
+
+    public void setClientCommandListener(ClientCommandListener l) {
+        mClientCommandListener = l;
     }
 
     /** Update the hello announced to future connections (capture state changed). */
@@ -184,12 +204,19 @@ public class AosAudioWebSocketServer {
                 mClients.add(s);
             }
             registered = true;
+            // Browsers send nothing on an idle audio WS (no app-level pings), so a
+            // read timeout here would drop healthy connections every 15 s — observed
+            // flapping with the M5B mute policy. Idle is normal; dead clients are
+            // reaped by failed writes in broadcastPcm/broadcastText instead.
+            s.setSoTimeout(0);
             Log.i(TAG, "WS client connected: " + peer + " (now " + clientCount() + ")");
+            if (mClientJoinedListener != null) mClientJoinedListener.onClientJoined();
 
             // hello frame describes the audio format
             sendFrame(out, AosWsFrame.OP_TEXT, mHelloJson.getBytes(StandardCharsets.UTF_8));
 
-            // read loop: we only care about close/ping from the client; data is ignored
+            // read loop: close/ping are protocol; TEXT frames carry small JSON
+            // commands from the browser player (e.g. {"cmd":"mute","on":true})
             while (mRunning) {
                 AosWsFrame.ParsedFrame f = frameReader.read(in);
                 if (f == null) break; // EOF
@@ -198,7 +225,12 @@ public class AosAudioWebSocketServer {
                     break;
                 } else if (f.opcode == AosWsFrame.OP_PING) {
                     sendFrame(out, AosWsFrame.OP_PONG, f.payload);
+                } else if (f.opcode == AosWsFrame.OP_TEXT) {
+                    String text = new String(f.payload, StandardCharsets.UTF_8);
+                    Log.i(TAG, "WS text command from " + peer + ": " + text);
+                    if (mClientCommandListener != null) mClientCommandListener.onClientCommand(text);
                 }
+                // other opcodes (binary from client) intentionally ignored
             }
         } catch (IOException e) {
             Log.d(TAG, "WS connection " + peer + " ended: " + e);

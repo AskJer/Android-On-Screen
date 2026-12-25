@@ -77,6 +77,10 @@ class Defaults {
         private set
 
     @EncodeDefault
+    var muteLocal = true
+        private set
+
+    @EncodeDefault
     var password = ""
         private set
 
@@ -157,6 +161,7 @@ class Defaults {
             this.portRepeater = appConfig.getInt("portRepeater", this.portRepeater)
             this.fileTransfer = appConfig.getBoolean("fileTransfer", this.fileTransfer)
             this.audio = appConfig.getBoolean("audio", this.audio)
+            this.muteLocal = appConfig.getBoolean("muteLocal", this.muteLocal)
             this.viewOnly = appConfig.getBoolean("viewOnly", this.viewOnly)
             this.showPointers = appConfig.getBoolean("showPointers", this.showPointers)
             this.password = appConfig.getString("password", this.password) ?: this.password
@@ -200,6 +205,7 @@ class Defaults {
             this.portRepeater = readDefault.portRepeater
             this.fileTransfer = readDefault.fileTransfer
             this.audio = readDefault.audio
+            this.muteLocal = readDefault.muteLocal
             // only set new scaling if there is one given; i.e. don't overwrite generated default
             if(readDefault.scaling > 0)
                 this.scaling = readDefault.scaling

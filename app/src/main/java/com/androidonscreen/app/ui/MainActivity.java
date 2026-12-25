@@ -85,6 +85,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.androidonscreen.app.BuildConfig;
 import com.androidonscreen.app.Constants;
 import com.androidonscreen.app.Defaults;
+import com.androidonscreen.app.audio.AosAudio;
 import com.androidonscreen.app.InputService;
 import com.androidonscreen.app.MainService;
 import com.androidonscreen.app.R;
@@ -604,6 +605,28 @@ public class MainActivity extends AppCompatActivity {
             // pointers and the keyboard shortcuts depend on this one
             showPointers.setEnabled(!b);
             keyShortcutsButton.setEnabled(!b);
+        });
+
+        // M5A/M5B: audio streaming + silence-the-phone-while-streaming
+        final SwitchMaterial audioStreaming = findViewById(R.id.settings_audio);
+        final SwitchMaterial muteLocal = findViewById(R.id.settings_mute_local);
+        audioStreaming.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, mDefaults.getAudio()));
+        muteLocal.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, mDefaults.getMuteLocal()));
+        // silencing the phone only makes sense while audio is streamed to the browser
+        muteLocal.setEnabled(audioStreaming.isChecked());
+        audioStreaming.setOnCheckedChangeListener((compoundButton, b) -> {
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.putBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, b);
+            ed.apply();
+            muteLocal.setEnabled(b);
+            // note: the audio channel itself (re)starts with the next service start
+        });
+        muteLocal.setOnCheckedChangeListener((compoundButton, b) -> {
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.putBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, b);
+            ed.apply();
+            // live re-evaluation (MainActivity shares the process with MainService)
+            AosAudio.getInstance().onMuteSettingChanged();
         });
 
         // Setup About text

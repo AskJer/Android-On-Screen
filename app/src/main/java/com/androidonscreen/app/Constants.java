@@ -43,6 +43,7 @@ public class Constants {
     public static final String PREFS_KEY_SETTINGS_CHORD_VOLUME_DOWN = "settings_chord_volume_down";
     public static final String PREFS_KEY_SETTINGS_CHORD_ROTATE = "settings_chord_rotate";
     public static final String PREFS_KEY_SETTINGS_AUDIO = "settings_audio";
+    public static final String PREFS_KEY_SETTINGS_MUTE_LOCAL = "settings_mute_local";
 
     /*
         persisted runtime values shared between components

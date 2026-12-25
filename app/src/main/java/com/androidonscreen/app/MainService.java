@@ -64,6 +64,7 @@ import android.view.Display;
 import androidx.core.app.NotificationCompat;
 
 import com.androidonscreen.app.audio.AosAudio;
+import com.androidonscreen.app.audio.AosPhoneMute;
 import com.androidonscreen.app.capture.mediaprojection.MediaProjectionRequestActivity;
 import com.androidonscreen.app.capture.mediaprojection.MediaProjectionService;
 import com.androidonscreen.app.input.InputRequestActivity;
@@ -420,6 +421,10 @@ public class MainService extends Service {
     @Override
     public void onCreate() {
         Log.d(TAG, "onCreate");
+
+        // M5B crash-safety: if a previous session was killed while the phone
+        // was silenced for a remote browser, restore the saved media volume now.
+        AosPhoneMute.recover(this);
 
         instance = this;
 

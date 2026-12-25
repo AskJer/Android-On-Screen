@@ -24,6 +24,8 @@ import android.media.projection.MediaProjection;
 import android.os.Build;
 import android.util.Log;
 
+import org.json.JSONObject;
+
 import androidx.preference.PreferenceManager;
 
 import com.androidonscreen.app.Constants;
@@ -55,6 +57,13 @@ public class AosAudio {
     private int mWsPort = -1;
     private int mVncPort = -1;
 
+    /* ---- M5B: silence-the-phone-while-streaming policy ---- */
+    private Context mAppContext;
+    /** null = follow automatic policy; TRUE/FALSE = browser-button override for this session. */
+    private Boolean mManualMute;
+    /** Whether we currently hold the phone's media volume at 0. */
+    private boolean mPhoneMuted;
+
     /**
      * Start audio streaming if enabled in settings. Called from the MainService
      * vncStartServer chokepoint after the VNC server started successfully.
@@ -73,6 +82,9 @@ public class AosAudio {
             return;
         }
 
+        mAppContext = context.getApplicationContext();
+        mManualMute = null;
+        mPhoneMuted = false;
         mVncPort = vncPort;
         mWsPort = vncPort + 1;
         Log.i(TAG, "startIfEnabled: vncPort=" + vncPort + " -> wsPort=" + mWsPort
@@ -100,6 +112,10 @@ public class AosAudio {
             mVncPort = -1;
             return;
         }
+        // M5B: mute policy follows client connections; browser may also command it per session
+        server.setClientJoinedListener(this::onClientJoined);
+        server.setClientGoneListener(this::onClientGone);
+        server.setClientCommandListener(this::onClientCommand);
         mWsServer = server;
         Log.i(TAG, "startIfEnabled: audio channel up on ws port " + mWsPort
                 + " (capture " + (mCapturer != null ? "active" : "inactive") + ")");
@@ -129,6 +145,7 @@ public class AosAudio {
             mWsServer.setHelloJson(mCapturer.infoJson("hello"));
             mWsServer.broadcastText(mCapturer.infoJson("update"));
             Log.i(TAG, "onProjectionReady: capture started, clients notified");
+            updateMutePolicy(); // capture now active: may silence the phone for connected browsers
         } else {
             Log.w(TAG, "onProjectionReady: capturer start failed, staying unsupported");
         }
@@ -141,6 +158,78 @@ public class AosAudio {
             mWsServer.setHelloJson(UNSUPPORTED_HELLO);
             mWsServer.broadcastText(UNSUPPORTED_UPDATE);
         }
+        updateMutePolicy(); // no capture => no point silencing the phone
+    }
+
+    /* ---- M5B: silence-the-phone policy ---- */
+
+    private void onClientJoined() {
+        updateMutePolicy();
+        // always tell every player the current phone-mute state so buttons sync
+        broadcastMuteState();
+    }
+
+    private void onClientGone() {
+        updateMutePolicy();
+    }
+
+    /** Browser command: {"cmd":"mute","on":true|false} — per-session override. */
+    private void onClientCommand(String text) {
+        try {
+            JSONObject o = new JSONObject(text);
+            if ("mute".equals(o.optString("cmd")) && o.has("on")) {
+                boolean on = o.optBoolean("on");
+                Log.i(TAG, "onClientCommand: manual mute -> " + on + " (previous: " + mManualMute + ")");
+                mManualMute = on;
+                updateMutePolicy();
+                return;
+            }
+            Log.d(TAG, "onClientCommand: ignoring unrecognized command: " + text);
+        } catch (Exception e) {
+            Log.w(TAG, "onClientCommand: bad JSON from client: " + text + " (" + e + ")");
+        }
+    }
+
+    /** Settings UI (MainActivity) changed the mute preference; same process, re-evaluate now. */
+    public synchronized void onMuteSettingChanged() {
+        Log.i(TAG, "onMuteSettingChanged: re-evaluating phone-mute policy (running="
+                + (mWsServer != null && mWsServer.isRunning()) + ")");
+        updateMutePolicy();
+    }
+
+    /**
+     * Desired phone-silence state: manual override if set, else automatic
+     * (setting enabled AND capture active AND at least one browser connected).
+     * Applies changes and broadcasts the new state to all players.
+     */
+    private synchronized void updateMutePolicy() {
+        if (mWsServer == null || !mWsServer.isRunning() || mAppContext == null) return;
+        boolean desired;
+        if (mManualMute != null) {
+            desired = mManualMute;
+        } else {
+            boolean pref = androidx.preference.PreferenceManager.getDefaultSharedPreferences(mAppContext)
+                    .getBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, true);
+            desired = pref && mCapturer != null && mWsServer.clientCount() > 0;
+        }
+        if (desired == mPhoneMuted) return;
+        Log.i(TAG, "updateMutePolicy: " + (desired ? "SILENCING phone (media volume -> 0)"
+                : "un-silencing phone (restoring volume)")
+                + " [manual=" + mManualMute + " capturing=" + (mCapturer != null)
+                + " clients=" + mWsServer.clientCount() + "]");
+        if (desired) {
+            AosPhoneMute.start(mAppContext);
+        } else {
+            AosPhoneMute.stop(mAppContext);
+        }
+        mPhoneMuted = desired;
+        broadcastMuteState();
+    }
+
+    private void broadcastMuteState() {
+        if (mWsServer != null && mWsServer.isRunning()) {
+            mWsServer.broadcastText("{\"type\":\"mute\",\"on\":" + mPhoneMuted + "}");
+        }
     }
 
     /** Full stop: capturer + WS server. Called from MainService.onDestroy(). */
@@ -151,6 +240,13 @@ public class AosAudio {
             mWsServer.stop();
             mWsServer = null;
         }
+        // M5B: never leave the phone silent after the session is over
+        if (mPhoneMuted && mAppContext != null) {
+            Log.i(TAG, "stop: restoring phone media volume");
+            AosPhoneMute.stop(mAppContext);
+        }
+        mPhoneMuted = false;
+        mManualMute = null;
         mWsPort = -1;
         mVncPort = -1;
     }
