@@ -1,5 +1,5 @@
 <resources>
-    <string name="main_activity_title">Админ панель droidVNC-NG</string>
+    <string name="main_activity_title">Админ панель Android-On-Screen</string>
     <string name="main_activity_settings">Настройки</string>
     <string name="main_activity_settings_interface">Сетевой интерфейс</string>
     <string name="main_activity_settings_interface_any">Любой</string>
@@ -60,10 +60,10 @@
     <string name="main_activity_settings_chord_volume_down">Уменьшить громкость</string>
     <string name="main_activity_settings_chord_rotate">Повернуть</string>
     <string name="main_activity_settings_chord_conflict">%1$s уже назначено другому действию</string>
-    <string name="main_activity_about">Это droidVNC-NG %1$s. Обратите внимание, что в droidVNC-NG добавляются новые возможности. Вы можете сообщить о любых проблемах и предложить функциональность по адресу https://github.com/bk138/droidVNC-NG/issues</string>
+    <string name="main_activity_about">Это Android-On-Screen %1$s. Обратите внимание, что в Android-On-Screen добавляются новые возможности. Вы можете сообщить о любых проблемах и предложить функциональность по адресу https://github.com/bk138/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">Оставить отзыв</string>
     <string name="main_activity_background_usage_restricted_title">Фоновая работа ограничена</string>
-    <string name="main_activity_background_usage_restricted_message">Сервер не может работать, пока фоновая работа droidVNC-NG отключена. Включите фоновую работу в настройках батареи приложения и повторите попытку.</string>
+    <string name="main_activity_background_usage_restricted_message">Сервер не может работать, пока фоновая работа Android-On-Screen отключена. Включите фоновую работу в настройках батареи приложения и повторите попытку.</string>
     <string name="main_activity_background_usage_restricted_open_settings">Открыть настройки</string>
     <plurals name="main_service_notification_text_not_listening">
         <item quantity="one">Не прослушивается входящие соединения, подключён %1$d клиент</item>
@@ -83,15 +83,15 @@
     <string name="yes">Да</string>
     <string name="no">Нет</string>
     <string name="or">или</string>
-    <string name="input_a11y_service_description">Это позволяет droidVNC-NG публиковать события ввода в операционной системе Android, обеспечивая отдалённое управление с помощью подключённого устройства просмотра VNC. Все введённые данные напрямую отправляются в Android, никакой ввод не регистрируется, не сохраняется и не передается.</string>
+    <string name="input_a11y_service_description">Это позволяет Android-On-Screen публиковать события ввода в операционной системе Android, обеспечивая отдалённое управление с помощью подключённого устройства просмотра VNC. Все введённые данные напрямую отправляются в Android, никакой ввод не регистрируется, не сохраняется и не передается.</string>
     <string name="input_a11y_title">Специальные возможности отключены</string>
-    <string name="input_a11y_msg_input">Чтобы отдалённо управлять устройством, необходимо включить специальные возможности для droidVNC-NG. Включить специальные возможности сейчас?</string>
-    <string name="input_a11y_msg_boot">Чтобы включить запуск при загрузке для droidVNC-NG, необходимо включить специальные возможности для него. Хотите включить специальные возможности сейчас?</string>
-    <string name="input_a11y_msg_input_and_boot">Чтобы иметь возможность отдалённого управления устройством и включить автозапуск droidVNC-NG при загрузке системы, необходимо включить для него специальные возможности. Хотите включить специальные возможности сейчас?</string>
-    <string name="input_a11y_act_not_found_msg">Не удалось найти действие настроек специальных возможностей по умолчанию. Включите droidVNC-NG в настройках специальных возможностей вручную.</string>
+    <string name="input_a11y_msg_input">Чтобы отдалённо управлять устройством, необходимо включить специальные возможности для Android-On-Screen. Включить специальные возможности сейчас?</string>
+    <string name="input_a11y_msg_boot">Чтобы включить запуск при загрузке для Android-On-Screen, необходимо включить специальные возможности для него. Хотите включить специальные возможности сейчас?</string>
+    <string name="input_a11y_msg_input_and_boot">Чтобы иметь возможность отдалённого управления устройством и включить автозапуск Android-On-Screen при загрузке системы, необходимо включить для него специальные возможности. Хотите включить специальные возможности сейчас?</string>
+    <string name="input_a11y_act_not_found_msg">Не удалось найти действие настроек специальных возможностей по умолчанию. Включите Android-On-Screen в настройках специальных возможностей вручную.</string>
     <string name="write_storage_title">Доступ к файлам отключён</string>
-    <string name="write_storage_msg">Чтобы иметь возможность передавать файлы на устройство и с него, необходимо включить доступ к файлам для droidVNC-NG. Хотите ли вы включить доступ к файлам сейчас?</string>
-    <string name="write_storage_msg_android_11">Чтобы иметь возможность передавать файлы на ваше устройство и с него, необходимо включить доступ к файлам для droidVNC-NG. Обратите внимание, что сохранение файлов будет возможно только в каталогах «Загрузки» и «Документы». Хотите ли вы включить доступ к файлам сейчас?</string>
+    <string name="write_storage_msg">Чтобы иметь возможность передавать файлы на устройство и с него, необходимо включить доступ к файлам для Android-On-Screen. Хотите ли вы включить доступ к файлам сейчас?</string>
+    <string name="write_storage_msg_android_11">Чтобы иметь возможность передавать файлы на ваше устройство и с него, необходимо включить доступ к файлам для Android-On-Screen. Обратите внимание, что сохранение файлов будет возможно только в каталогах «Загрузки» и «Документы». Хотите ли вы включить доступ к файлам сейчас?</string>
     <string name="notification_title">Уведомления отключены</string>
     <string name="notification_msg">Чтобы отображать информацию о состоянии сервера и упростить переход в панель администратора, рекомендуется включить уведомления. Хотите включить уведомления сейчас?</string>
     <string name="mediaprojection_request_activity_fallback_screen_capture_title">Обнаружен медленный резервный режим захвата экрана</string>

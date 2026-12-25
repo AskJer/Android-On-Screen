@@ -1,5 +1,5 @@
 <resources>
-    <string name="main_activity_title">Panel administracyjny droidVNC-NG</string>
+    <string name="main_activity_title">Panel administracyjny Android-On-Screen</string>
     <string name="main_activity_settings">Ustawienia</string>
     <string name="main_activity_settings_port">Port</string>
     <string name="main_activity_settings_port_not_listening">Połączenia przychodzące wyłączone</string>
@@ -58,10 +58,10 @@
     <string name="main_activity_settings_chord_volume_down">Ciszej</string>
     <string name="main_activity_settings_chord_rotate">Obróć</string>
     <string name="main_activity_settings_chord_conflict">%1$s jest już przypisany do innej akcji</string>
-    <string name="main_activity_about">To jest droidVNC-NG %1$s. Pamiętaj, że wciąż dodawane są nowe funkcje do droidVNC-NG. Zgłoś jakiekolwiek problemy i prośby o funkcje na stronie https://github.com/bk138/droidVNC-NG/issues</string>
+    <string name="main_activity_about">To jest Android-On-Screen %1$s. Pamiętaj, że wciąż dodawane są nowe funkcje do Android-On-Screen. Zgłoś jakiekolwiek problemy i prośby o funkcje na stronie https://github.com/bk138/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">Prześlij opinię</string>
     <string name="main_activity_background_usage_restricted_title">Ograniczone używanie w tle</string>
-    <string name="main_activity_background_usage_restricted_message">Serwer nie może działać, dopóki używanie w tle przez droidVNC-NG jest wyłączone. Włącz używanie w tle w ustawieniach baterii aplikacji i spróbuj ponownie.</string>
+    <string name="main_activity_background_usage_restricted_message">Serwer nie może działać, dopóki używanie w tle przez Android-On-Screen jest wyłączone. Włącz używanie w tle w ustawieniach baterii aplikacji i spróbuj ponownie.</string>
     <string name="main_activity_background_usage_restricted_open_settings">Otwórz ustawienia</string>
     <plurals name="main_service_notification_text_not_listening">
         <item quantity="one">Nie nasłuchuje połączeń przychodzących, %1$d klient połączony</item>
@@ -85,15 +85,15 @@
     <string name="yes">Tak</string>
     <string name="no">Nie</string>
     <string name="or">lub</string>
-    <string name="input_a11y_service_description">Pozwala droidVNC-NG wysyłać zdarzenia wejścia do systemu operacyjnego Android, umożliwiając zdalne sterowanie z podłączonego klienta VNC. Wszystkie wprowadzone dane są bezpośrednio przesyłane do Androida, nic nie jest rejestrowane, zapisywane ani udostępniane.</string>
+    <string name="input_a11y_service_description">Pozwala Android-On-Screen wysyłać zdarzenia wejścia do systemu operacyjnego Android, umożliwiając zdalne sterowanie z podłączonego klienta VNC. Wszystkie wprowadzone dane są bezpośrednio przesyłane do Androida, nic nie jest rejestrowane, zapisywane ani udostępniane.</string>
     <string name="input_a11y_title">Funkcje ułatwień dostępu wyłączone</string>
-    <string name="input_a11y_msg_input">Aby móc zdalnie sterować urządzeniem, musisz włączyć funkcje ułatwień dostępu dla droidVNC-NG. Czy chcesz włączyć funkcje ułatwień dostępu teraz?</string>
-    <string name="input_a11y_msg_boot">Aby włączyć uruchamianie droidVNC-NG przy starcie urządzenia, musisz włączyć funkcje ułatwień dostępu. Czy chcesz włączyć funkcje ułatwień dostępu teraz?</string>
-    <string name="input_a11y_msg_input_and_boot">Aby móc zdalnie sterować urządzeniem i włączyć uruchamianie droidVNC-NG przy starcie, musisz włączyć funkcje ułatwień dostępu. Czy chcesz włączyć funkcje ułatwień dostępu teraz?</string>
-    <string name="input_a11y_act_not_found_msg">Nie można znaleźć domyślnej aktywności ustawień ułatwień dostępu. Włącz droidVNC-NG w systemowych ustawieniach ułatwień dostępu ręcznie.</string>
+    <string name="input_a11y_msg_input">Aby móc zdalnie sterować urządzeniem, musisz włączyć funkcje ułatwień dostępu dla Android-On-Screen. Czy chcesz włączyć funkcje ułatwień dostępu teraz?</string>
+    <string name="input_a11y_msg_boot">Aby włączyć uruchamianie Android-On-Screen przy starcie urządzenia, musisz włączyć funkcje ułatwień dostępu. Czy chcesz włączyć funkcje ułatwień dostępu teraz?</string>
+    <string name="input_a11y_msg_input_and_boot">Aby móc zdalnie sterować urządzeniem i włączyć uruchamianie Android-On-Screen przy starcie, musisz włączyć funkcje ułatwień dostępu. Czy chcesz włączyć funkcje ułatwień dostępu teraz?</string>
+    <string name="input_a11y_act_not_found_msg">Nie można znaleźć domyślnej aktywności ustawień ułatwień dostępu. Włącz Android-On-Screen w systemowych ustawieniach ułatwień dostępu ręcznie.</string>
     <string name="write_storage_title">Dostęp do plików wyłączony</string>
-    <string name="write_storage_msg">Aby móc przesyłać pliki do i z urządzenia, musisz włączyć dostęp do plików dla droidVNC-NG. Czy chcesz włączyć dostęp do plików teraz?</string>
-    <string name="write_storage_msg_android_11">Aby móc przesyłać pliki do i z urządzenia, musisz włączyć dostęp do plików dla droidVNC-NG. Pamiętaj, że zapisywaniu plików będzie możliwe tylko w katalogach "Pobrane" i "Dokumenty". Czy chcesz włączyć dostęp do plików teraz?</string>
+    <string name="write_storage_msg">Aby móc przesyłać pliki do i z urządzenia, musisz włączyć dostęp do plików dla Android-On-Screen. Czy chcesz włączyć dostęp do plików teraz?</string>
+    <string name="write_storage_msg_android_11">Aby móc przesyłać pliki do i z urządzenia, musisz włączyć dostęp do plików dla Android-On-Screen. Pamiętaj, że zapisywaniu plików będzie możliwe tylko w katalogach "Pobrane" i "Dokumenty". Czy chcesz włączyć dostęp do plików teraz?</string>
     <string name="notification_title">Powiadomienia wyłączone</string>
     <string name="notification_msg">Aby wyświetlać informacje o stanie serwera i ułatwić powrót do panelu administracyjnego, zaleca się włączenie powiadomień. Czy chcesz włączyć powiadomienia teraz?</string>
     <string name="mediaprojection_request_activity_fallback_screen_capture_title">Wykryto wolny tryb awaryjny przechwytywania ekranu</string>

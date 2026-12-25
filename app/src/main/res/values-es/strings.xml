@@ -1,5 +1,5 @@
 <resources>
-    <string name="main_activity_title">Administración de droidVNC-NG</string>
+    <string name="main_activity_title">Administración de Android-On-Screen</string>
     <string name="main_activity_settings">Configuración</string>
     <string name="main_activity_settings_interface">Interfaz de red</string>
     <string name="main_activity_settings_interface_any">Cualquiera</string>
@@ -60,10 +60,10 @@
     <string name="main_activity_settings_chord_volume_down">Bajar volumen</string>
     <string name="main_activity_settings_chord_rotate">Rotar</string>
     <string name="main_activity_settings_chord_conflict">%1$s ya está asignado a otra acción</string>
-    <string name="main_activity_about">Estas usando droidVNC-NG %1$s. Muchas más funcionalidades estan en desarollo, problemas y feature requests se pueden reportar a la página https://github.com/bk138/droidVNC-NG/issues</string>
+    <string name="main_activity_about">Estas usando Android-On-Screen %1$s. Muchas más funcionalidades estan en desarollo, problemas y feature requests se pueden reportar a la página https://github.com/bk138/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">Proporcionar Comentarios</string>
     <string name="main_activity_background_usage_restricted_title">Uso en segundo plano restringido</string>
-    <string name="main_activity_background_usage_restricted_message">El servidor no puede funcionar mientras el uso en segundo plano de droidVNC-NG esté desactivado. Active el uso en segundo plano en los ajustes de batería de la aplicación e inténtelo de nuevo.</string>
+    <string name="main_activity_background_usage_restricted_message">El servidor no puede funcionar mientras el uso en segundo plano de Android-On-Screen esté desactivado. Active el uso en segundo plano en los ajustes de batería de la aplicación e inténtelo de nuevo.</string>
     <string name="main_activity_background_usage_restricted_open_settings">Abrir ajustes</string>
     <plurals name="main_service_notification_text_not_listening">
         <item quantity="one">El servidor no esta escuchando conexiones entrantes, %1$d cliente connectado</item>
@@ -88,7 +88,7 @@
     <string name="input_a11y_msg_input">Para controlar el dispositivo desde remoto es necesario habilitar el servicio de accessibilidad. ¿Habilitarlo ahora?</string>
     <string name="input_a11y_msg_boot">Para permitir el ejecución al arranque es necessario habilitar el servicio de accessibilidad. ¿Habilitarlo ahora?</string>
     <string name="input_a11y_msg_input_and_boot">Para controlar el dispositivo desde remoto y permitir el ejecución al arranque, es necessario habilitar el servicio de accessibilidad. ¿Habilitarlo ahora?</string>
-    <string name="input_a11y_act_not_found_msg">No ha sido encontrada la Activity predefinita de configuración de accessibilidad. Habilitar el servicio de accessibilidad para droidVNC-NG manualmente, a través de la configuración de accessibilidad del sistema.</string>
+    <string name="input_a11y_act_not_found_msg">No ha sido encontrada la Activity predefinita de configuración de accessibilidad. Habilitar el servicio de accessibilidad para Android-On-Screen manualmente, a través de la configuración de accessibilidad del sistema.</string>
     <string name="write_storage_title">Acceso a los ficheros deshabilitado</string>
     <string name="write_storage_msg">Para transferir ficheros desde y hasta el dispositivo, es necesario habilitar el acceso a los ficheros. ¿Habilitarlo ahora?</string>
     <string name="write_storage_msg_android_11">Para transferir ficheros desde y hasta el dispositivo, es necesario habilitar el acceso a los ficheros. Se pueden guardar solo en las carpetas \'Descargas\' y \'Documentos\'. ¿Habilitar el acceso a los ficheros?</string>

@@ -1,5 +1,5 @@
 <resources>
-    <string name="main_activity_title">Панель адміністратора droidVNC-NG</string>
+    <string name="main_activity_title">Панель адміністратора Android-On-Screen</string>
     <string name="main_activity_settings">Налаштування</string>
     <string name="main_activity_settings_interface">Мережевий інтерфейс</string>
     <string name="main_activity_settings_interface_any">Будь-який</string>
@@ -60,10 +60,10 @@
     <string name="main_activity_settings_chord_volume_down">Зменшити гучність</string>
     <string name="main_activity_settings_chord_rotate">Повернути</string>
     <string name="main_activity_settings_chord_conflict">%1$s вже призначено іншій дії</string>
-    <string name="main_activity_about">Це droidVNC-NG %1$s. Зверніть увагу, що до droidVNC-NG все ще додаються нові функції. Ви можете повідомляти про будь-які проблеми та запити на функції на https://github.com/bk138/droidVNC-NG/issues</string>
+    <string name="main_activity_about">Це Android-On-Screen %1$s. Зверніть увагу, що до Android-On-Screen все ще додаються нові функції. Ви можете повідомляти про будь-які проблеми та запити на функції на https://github.com/bk138/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">Надати відгук</string>
     <string name="main_activity_background_usage_restricted_title">Фонову роботу обмежено</string>
-    <string name="main_activity_background_usage_restricted_message">Сервер не може працювати, доки фонову роботу droidVNC-NG вимкнено. Увімкніть фонову роботу в налаштуваннях батареї застосунку та спробуйте ще раз.</string>
+    <string name="main_activity_background_usage_restricted_message">Сервер не може працювати, доки фонову роботу Android-On-Screen вимкнено. Увімкніть фонову роботу в налаштуваннях батареї застосунку та спробуйте ще раз.</string>
     <string name="main_activity_background_usage_restricted_open_settings">Відкрити налаштування</string>
     <plurals name="main_service_notification_text_not_listening">
         <item quantity="one">Не слухає вхідні з\'єднання, %1$d клієнт під\'єднано</item>
@@ -83,15 +83,15 @@
     <string name="yes">Так</string>
     <string name="no">Ні</string>
     <string name="or">або</string>
-    <string name="input_a11y_service_description">Це дозволяє droidVNC-NG надсилати події введення до операційної системи Android, тим самим дозволяючи дистанційне керування з підключеного переглядача VNC. Введіть всі дані безпосередньо до Android, нічого не реєструється, не зберігається та не передається.</string>
+    <string name="input_a11y_service_description">Це дозволяє Android-On-Screen надсилати події введення до операційної системи Android, тим самим дозволяючи дистанційне керування з підключеного переглядача VNC. Введіть всі дані безпосередньо до Android, нічого не реєструється, не зберігається та не передається.</string>
     <string name="input_a11y_title">Служба доступності вимкнена</string>
-    <string name="input_a11y_msg_input">Щоб мати можливість дистанційно керувати вашим пристроєм, вам потрібно увімкнути доступність для droidVNC-NG. Ви хочете увімкнути доступність зараз?</string>
-    <string name="input_a11y_msg_boot">Щоб увімкнути запуск при завантаженні для droidVNC-NG, вам потрібно увімкнути доступність для нього. Ви хочете увімкнути доступність зараз?</string>
-    <string name="input_a11y_msg_input_and_boot">Щоб мати можливість дистанційно керувати вашим пристроєм та увімкнути запуск при завантаженні для droidVNC-NG, вам потрібно увімкнути доступність для нього. Ви хочете увімкнути доступність зараз?</string>
-    <string name="input_a11y_act_not_found_msg">Не вдалося знайти діяльність налаштувань доступності за замовчуванням. Будь ласка, увімкніть droidVNC-NG в налаштуваннях доступності системи вручну.</string>
+    <string name="input_a11y_msg_input">Щоб мати можливість дистанційно керувати вашим пристроєм, вам потрібно увімкнути доступність для Android-On-Screen. Ви хочете увімкнути доступність зараз?</string>
+    <string name="input_a11y_msg_boot">Щоб увімкнути запуск при завантаженні для Android-On-Screen, вам потрібно увімкнути доступність для нього. Ви хочете увімкнути доступність зараз?</string>
+    <string name="input_a11y_msg_input_and_boot">Щоб мати можливість дистанційно керувати вашим пристроєм та увімкнути запуск при завантаженні для Android-On-Screen, вам потрібно увімкнути доступність для нього. Ви хочете увімкнути доступність зараз?</string>
+    <string name="input_a11y_act_not_found_msg">Не вдалося знайти діяльність налаштувань доступності за замовчуванням. Будь ласка, увімкніть Android-On-Screen в налаштуваннях доступності системи вручну.</string>
     <string name="write_storage_title">Доступ до файлів вимкнено</string>
-    <string name="write_storage_msg">Щоб мати можливість передавати файли на ваш пристрій та з нього, вам потрібно увімкнути доступ до файлів для droidVNC-NG. Ви хочете увімкнути доступ до файлів зараз?</string>
-    <string name="write_storage_msg_android_11">Щоб мати можливість передавати файли на ваш пристрій та з нього, вам потрібно увімкнути доступ до файлів для droidVNC-NG. Зверніть увагу, що збереження файлів буде можливим лише в каталогах \'Завантаження\' та \'Документи\'. Ви хочете увімкнути доступ до файлів зараз?</string>
+    <string name="write_storage_msg">Щоб мати можливість передавати файли на ваш пристрій та з нього, вам потрібно увімкнути доступ до файлів для Android-On-Screen. Ви хочете увімкнути доступ до файлів зараз?</string>
+    <string name="write_storage_msg_android_11">Щоб мати можливість передавати файли на ваш пристрій та з нього, вам потрібно увімкнути доступ до файлів для Android-On-Screen. Зверніть увагу, що збереження файлів буде можливим лише в каталогах \'Завантаження\' та \'Документи\'. Ви хочете увімкнути доступ до файлів зараз?</string>
     <string name="notification_title">Сповіщення вимкнено</string>
     <string name="notification_msg">Щоб мати можливість показувати інформацію про стан сервера та забезпечити легший спосіб повернення до панелі адміністратора, рекомендується увімкнути сповіщення. Ви хочете увімкнути сповіщення зараз?</string>
     <string name="mediaprojection_request_activity_fallback_screen_capture_title">Виявлено повільний резервний режим захоплення екрану</string>

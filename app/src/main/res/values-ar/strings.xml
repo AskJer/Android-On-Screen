@@ -1,5 +1,5 @@
 <resources>
-    <string name="main_activity_title">لوحة إدارة droidVNC-NG</string>
+    <string name="main_activity_title">لوحة إدارة Android-On-Screen</string>
     <string name="main_activity_settings">الإعدادات</string>
     <string name="main_activity_settings_interface">واجهة الشبكة</string>
     <string name="main_activity_settings_interface_any">أي واجهة</string>
@@ -60,10 +60,10 @@
     <string name="main_activity_settings_chord_volume_down">خفض مستوى الصوت</string>
     <string name="main_activity_settings_chord_rotate">تدوير الشاشة</string>
     <string name="main_activity_settings_chord_conflict">‏%1$s معيّن بالفعل لإجراء آخر</string>
-    <string name="main_activity_about">هذا هو droidVNC-NG %1$s. يرجى ملاحظة أن المزيد من الميزات لا تزال تُضاف إلى droidVNC-NG. يمكنك الإبلاغ عن أي مشاكل وطلبات الميزات على https://github.com/bk138/droidVNC-NG/issues</string>
+    <string name="main_activity_about">هذا هو Android-On-Screen %1$s. يرجى ملاحظة أن المزيد من الميزات لا تزال تُضاف إلى Android-On-Screen. يمكنك الإبلاغ عن أي مشاكل وطلبات الميزات على https://github.com/bk138/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">قدم تعليقاتك</string>
     <string name="main_activity_background_usage_restricted_title">الاستخدام في الخلفية مقيّد</string>
-    <string name="main_activity_background_usage_restricted_message">لا يمكن تشغيل الخادم أثناء تعطيل الاستخدام في الخلفية لتطبيق droidVNC-NG. فعِّل الاستخدام في الخلفية من إعدادات البطارية الخاصة بالتطبيق وحاول مرة أخرى.</string>
+    <string name="main_activity_background_usage_restricted_message">لا يمكن تشغيل الخادم أثناء تعطيل الاستخدام في الخلفية لتطبيق Android-On-Screen. فعِّل الاستخدام في الخلفية من إعدادات البطارية الخاصة بالتطبيق وحاول مرة أخرى.</string>
     <string name="main_activity_background_usage_restricted_open_settings">فتح الإعدادات</string>
     <plurals name="main_service_notification_text_not_listening">
         <item quantity="one">لا يستمع للاتصالات الواردة، %1$d عميل متصل</item>
@@ -83,15 +83,15 @@
     <string name="yes">نعم</string>
     <string name="no">لا</string>
     <string name="or">أو</string>
-    <string name="input_a11y_service_description">هذا يسمح لـ droidVNC-NG بإرسال أحداث الإدخال إلى نظام تشغيل Android، مما يسمح بالتحكم عن بعد من عارض VNC متصل. يتم إرسال جميع المدخلات مباشرة إلى Android، ولا يتم تسجيل أو حفظ أو مشاركة أي مدخلات.</string>
+    <string name="input_a11y_service_description">هذا يسمح لـ Android-On-Screen بإرسال أحداث الإدخال إلى نظام تشغيل Android، مما يسمح بالتحكم عن بعد من عارض VNC متصل. يتم إرسال جميع المدخلات مباشرة إلى Android، ولا يتم تسجيل أو حفظ أو مشاركة أي مدخلات.</string>
     <string name="input_a11y_title">إمكانية الوصول معطلة</string>
-    <string name="input_a11y_msg_input">لتمكين التحكم عن بعد في جهازك، تحتاج إلى تمكين إمكانية الوصول لـ droidVNC-NG. هل تريد تمكين إمكانية الوصول الآن؟</string>
-    <string name="input_a11y_msg_boot">لتمكين البدء عند التشغيل لـ droidVNC-NG، تحتاج إلى تمكين إمكانية الوصول له. هل تريد تمكين إمكانية الوصول الآن؟</string>
-    <string name="input_a11y_msg_input_and_boot">لتمكين التحكم عن بعد في جهازك وتمكين البدء عند التشغيل لـ droidVNC-NG، تحتاج إلى تمكين إمكانية الوصول له. هل تريد تمكين إمكانية الوصول الآن؟</string>
-    <string name="input_a11y_act_not_found_msg">لم يتم العثور على نشاط إعدادات إمكانية الوصول الافتراضي. يرجى تمكين droidVNC-NG في إعدادات إمكانية الوصول في النظام يدويًا.</string>
+    <string name="input_a11y_msg_input">لتمكين التحكم عن بعد في جهازك، تحتاج إلى تمكين إمكانية الوصول لـ Android-On-Screen. هل تريد تمكين إمكانية الوصول الآن؟</string>
+    <string name="input_a11y_msg_boot">لتمكين البدء عند التشغيل لـ Android-On-Screen، تحتاج إلى تمكين إمكانية الوصول له. هل تريد تمكين إمكانية الوصول الآن؟</string>
+    <string name="input_a11y_msg_input_and_boot">لتمكين التحكم عن بعد في جهازك وتمكين البدء عند التشغيل لـ Android-On-Screen، تحتاج إلى تمكين إمكانية الوصول له. هل تريد تمكين إمكانية الوصول الآن؟</string>
+    <string name="input_a11y_act_not_found_msg">لم يتم العثور على نشاط إعدادات إمكانية الوصول الافتراضي. يرجى تمكين Android-On-Screen في إعدادات إمكانية الوصول في النظام يدويًا.</string>
     <string name="write_storage_title">وصول الملفات معطل</string>
-    <string name="write_storage_msg">لتمكين نقل الملفات إلى ومن جهازك، تحتاج إلى تمكين وصول الملفات لـ droidVNC-NG. هل تريد تمكين وصول الملفات الآن؟</string>
-    <string name="write_storage_msg_android_11">لتمكين نقل الملفات إلى ومن جهازك، تحتاج إلى تمكين وصول الملفات لـ droidVNC-NG. يرجى ملاحظة أنه سيتم حفظ الملفات فقط في مجلدات "التنزيلات" و"المستندات". هل تريد تمكين وصول الملفات الآن؟</string>
+    <string name="write_storage_msg">لتمكين نقل الملفات إلى ومن جهازك، تحتاج إلى تمكين وصول الملفات لـ Android-On-Screen. هل تريد تمكين وصول الملفات الآن؟</string>
+    <string name="write_storage_msg_android_11">لتمكين نقل الملفات إلى ومن جهازك، تحتاج إلى تمكين وصول الملفات لـ Android-On-Screen. يرجى ملاحظة أنه سيتم حفظ الملفات فقط في مجلدات "التنزيلات" و"المستندات". هل تريد تمكين وصول الملفات الآن؟</string>
     <string name="notification_title">الإشعارات معطلة</string>
     <string name="notification_msg">لتمكين عرض معلومات حالة الخادم وتوفير وسيلة للعودة بسهولة إلى لوحة الإدارة، يُوصى بتمكين الإشعارات. هل تريد تمكين الإشعارات الآن؟</string>
     <string name="mediaprojection_request_activity_fallback_screen_capture_title">تم الكشف عن وضع التقاط الشاشة الاحتياطي البطيء</string>

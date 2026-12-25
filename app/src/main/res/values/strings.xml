@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name" translatable="false">droidVNC-NG</string>
-    <string name="main_activity_title">droidVNC-NG Admin Panel</string>
+    <string name="app_name" translatable="false">Android-On-Screen</string>
+    <string name="main_activity_title">Android-On-Screen</string>
     <string name="main_activity_settings">Settings</string>
     <string name="main_activity_settings_interface">Interface</string>
     <string name="main_activity_settings_interface_any">Any</string>
@@ -36,6 +36,7 @@
     <string name="m2_clients_connected">%1$s client(s) connected</string>
     <string name="m2_qr_description">QR code of the connect URL</string>
     <string name="m2_event_log_heading">Connection activity</string>
+    <string name="m2_mdns_label">or by name:</string>
     <string name="m2_event_log_empty">No connection activity yet</string>
     <string name="m2_event_entry">%1$s  %2$s  %3$s</string>
     <string name="main_activity_connection_from">From %1$s</string>
@@ -108,10 +109,10 @@
     <string name="key_label_f11">F11</string>
     <string name="key_label_f12">F12</string>
     <string name="main_activity_settings_chord_conflict">%1$s is already assigned to another action</string>
-    <string name="main_activity_about">This is droidVNC-NG %1$s. Please note that more features are still being added to droidVNC-NG. You can report any issues and feature requests at https://github.com/bk138/droidVNC-NG/issues</string>
+    <string name="main_activity_about">This is Android-On-Screen %1$s — open-source LAN-only remote control from any modern web browser.\n\nBuilt on droidVNC-NG by Christian Beier (https://github.com/bk138/droidVNC-NG) and noVNC (https://github.com/novnc/noVNC), with a LAN-only security core, QR connect card, audio streaming and more added for this project.\n\nGPL-2.0-only. Source, issues and feature requests: https://github.com/AskJer/Android-On-Screen</string>
     <string name="main_activity_survey_button">Provide Feedback</string>
     <string name="main_activity_background_usage_restricted_title">Background usage restricted</string>
-    <string name="main_activity_background_usage_restricted_message">The server cannot run while background usage is disabled for droidVNC-NG. Enable background usage in the app\'s battery settings and try again.</string>
+    <string name="main_activity_background_usage_restricted_message">The server cannot run while background usage is disabled for Android-On-Screen. Enable background usage in the app\'s battery settings and try again.</string>
     <string name="main_activity_background_usage_restricted_open_settings">Open settings</string>
     <plurals name="main_service_notification_text_not_listening">
         <item quantity="one">Not listening for incoming connections, %1$d client connected</item>
@@ -131,15 +132,15 @@
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="or">or</string>
-    <string name="input_a11y_service_description">This allows droidVNC-NG to post input events to the Android operating system, thus allowing remote control from a connected VNC viewer. All entered input is directly posted to Android, no input is logged, saved or shared.</string>
+    <string name="input_a11y_service_description">This allows Android-On-Screen to post input events to the Android operating system, thus allowing remote control from a connected VNC viewer. All entered input is directly posted to Android, no input is logged, saved or shared.</string>
     <string name="input_a11y_title">Accessibility disabled</string>
-    <string name="input_a11y_msg_input">To be able to remotely control your device, you need to enable accessibility for droidVNC-NG. Do you want to enable accessibility now?</string>
-    <string name="input_a11y_msg_boot">To enable start on boot for droidVNC-NG, you need to enable accessibility for it. Do you want to enable accessibility now?</string>
-    <string name="input_a11y_msg_input_and_boot">To be able to remotely control your device and to enable start on boot for droidVNC-NG, you need to enable accessibility for it. Do you want to enable accessibility now?</string>
-    <string name="input_a11y_act_not_found_msg">Could not find the default accessibility settings activity. Please enable droidVNC-NG in system accessibility settings manually.</string>
+    <string name="input_a11y_msg_input">To be able to remotely control your device, you need to enable accessibility for Android-On-Screen. Do you want to enable accessibility now?</string>
+    <string name="input_a11y_msg_boot">To enable start on boot for Android-On-Screen, you need to enable accessibility for it. Do you want to enable accessibility now?</string>
+    <string name="input_a11y_msg_input_and_boot">To be able to remotely control your device and to enable start on boot for Android-On-Screen, you need to enable accessibility for it. Do you want to enable accessibility now?</string>
+    <string name="input_a11y_act_not_found_msg">Could not find the default accessibility settings activity. Please enable Android-On-Screen in system accessibility settings manually.</string>
     <string name="write_storage_title">File access disabled</string>
-    <string name="write_storage_msg">To be able to transfer files to and from your device, you need to enable file access for droidVNC-NG. Do you want to enable file access now?</string>
-    <string name="write_storage_msg_android_11">To be able to transfer files to and from your device, you need to enable file access for droidVNC-NG. Please note that saving files will only be possible in the \'Download\' and \'Documents\' directories. Do you want to enable file access now?</string>
+    <string name="write_storage_msg">To be able to transfer files to and from your device, you need to enable file access for Android-On-Screen. Do you want to enable file access now?</string>
+    <string name="write_storage_msg_android_11">To be able to transfer files to and from your device, you need to enable file access for Android-On-Screen. Please note that saving files will only be possible in the \'Download\' and \'Documents\' directories. Do you want to enable file access now?</string>
     <string name="notification_title">Notifications disabled</string>
     <string name="notification_msg">To be able to show server status information and provide a means of navigating back to the admin panel more easily, it is recommended to enable notifications. Do you want to enable notifications now?</string>
     <string name="mediaprojection_request_activity_fallback_screen_capture_title">Slow fallback screen capture mode detected</string>
