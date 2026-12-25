@@ -131,7 +131,7 @@ and ship complete corresponding source.
 
 ## 5. Work Plan / Milestones
 
-### M0 — Repo bootstrap & baseline build `[~]`
+### M0 — Repo bootstrap & baseline build `[x]` — complete 2026-12-23
 - [x] `git init` this folder; vendor droidVNC-NG v2.22.3 + submodules
       (libvncserver, libjpeg-turbo, noVNC) as the project tree; upstream kept as the
       `upstream` remote, `origin` = git@github.com:AskJer/Android-On-Screen.git (SSH key auth)
@@ -179,7 +179,7 @@ and ship complete corresponding source.
       ~5 s `ReadExact` select timeout — the device-side `droidvnc-ng (native)` logcat is
       the ground truth for diagnosing these.
 
-### Debugging workflow (applies to all milestones) `[~]`
+### Debugging workflow (applies to all milestones) `[x]` — standing workflow, stays active for every milestone
 - [x] `tools/logcat-capture.sh` — persistent per-device logcat capture: background
       stream per serial → `logs/logcat-<SERIAL>.log`, prefiltered via grep (anchored
       tag match), `-T` prevents ring-buffer replay on restart. Subcommands:
@@ -238,7 +238,7 @@ and ship complete corresponding source.
 
 ### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
-**M5A design (agent, 2026-12-24, implementation in progress):**
+**M5A design (agent, 2026-12-24; complete & owner-verified — see changelog):**
 - **Transport:** minimal RFC 6455 WebSocket server in Java (`AosAudioWebSocketServer`,
   java.net sockets only) on **VNC port + 1** (5901 with default 5900). No WS library vendored:
   candidate libs (Java-WebSocket = LGPL-3.0) are incompatible with our GPL-2.0-only choice, and
@@ -323,12 +323,12 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
 | # | Item | Notes / decision needed |
 |---|------|------------------------|
 | Q1 | ~~Fork strategy~~ — **RESOLVED**: vendored full source tree here; upstream kept as `upstream` remote for future merges | Done 2026-12-23 |
-| Q2 | JDK 25 vs. upstream AGP/Gradle versions | Resolve in M0; wrapper pinning fixes it |
-| Q3 | Min Android SDK version to keep | Upstream = Android 7+; recommend keeping 7+ unless a device of yours is older |
-| Q4 | Input injection needs the AccessibilityService toggle (user must enable once in Settings) — acceptable? | It's the standard non-root mechanism; upstream does the same |
-| Q5 | MediaProjection consent prompt on every server start (Android 10+ limitation) | Upstream documents an adb workaround; adb is excluded by R6, so we live with the per-start prompt (one tap) |
+| Q2 | ~~JDK 25 vs. upstream AGP/Gradle versions~~ — **RESOLVED**: Gradle 9.8.0 / AGP 9.5.1 / JDK 25 all compatible; NDK pinned to 28.2.13676358 | Done in M0, 2026-12-23 |
+| Q3 | ~~Min Android SDK version to keep~~ — **RESOLVED**: owner decision 2026-12-24 — target **Android 7 (minSdk 24) through latest** | Audio degrades gracefully below API 29 (M5A) |
+| Q4 | ~~AccessibilityService toggle acceptable?~~ — **RESOLVED/accepted**: owner enabled it and has been using full remote control since 2026-12-23 | Standard non-root mechanism (same as upstream); the grant persists across reboots — no need to re-enable each session |
+| Q5 | MediaProjection consent prompt on server start (Android 10+ limitation) | adb workaround excluded by R6, so worst case is one tap per start. Observation 2026-12-24: the grant survived a service restart and an APK reinstall on the test device |
 | Q6 | Plaintext HTTP on LAN (no TLS) | VNC payload itself is unencrypted upstream too; acceptable for trusted LAN? If not, revisit M5 TLS |
-| Q7 | Windows/Linux "counterparts" — confirmed browser-only, or would you ever want a tiny launcher app later? | Current plan: browser-only per R2 |
+| Q7 | ~~Browser-only Windows/Linux clients~~ — **RESOLVED**: owner reconfirmed browser-only (R2); no launcher app wanted | All client work (M5A/M5B) ships as served web assets |
 
 ---
 
@@ -409,7 +409,8 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   SHA in the parent (`3ad9721`). Not pushed — owner has not requested a push, and pushing
   noVNC changes would first require forking noVNC (ask owner if/when that comes up).
   **Awaiting owner confirmation** that browser audio plays after a hard reload (Ctrl+Shift+R)
-  and a page click (autoplay gesture); status badge should read `audio: on`.- **2026-12-24** — **M5B complete, owner-verified: browser-only audio while connected.**
+  and a page click (autoplay gesture); status badge should read `audio: on`.
+- **2026-12-24** — **M5B complete, owner-verified: browser-only audio while connected.**
   Owner confirmed browser audio after hard reload, then asked to silence the phone while a
   browser session is active. Implemented `AosPhoneMute` (save `STREAM_MUSIC` → 0 → restore,
   with committed crash-recovery marker + `MainService.onCreate` repair) exploiting the fact
@@ -423,3 +424,8 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   reaped by failed broadcast writes. Verified live: connect → `SILENCING (15 → 0)`, 90+ s
   stable stream, disconnect → restore. Owner: "audio only comes out of the browsing device"
   while connected; phone audio returns when the tab closes.
+- **2026-12-24** — **Plan.md checkbox audit (owner request).** Marked M0 complete (all items
+      were done since 2026-12-23 but the header still said in-progress); refreshed the stale
+      "implementation in progress" note on M5A; fixed a changelog line-join; resolved open
+      questions Q2/Q3/Q4/Q7 (Q5 annotated with the grant-persistence observation). M2/M3/M4
+      and the M5 backlog remain genuinely open.
