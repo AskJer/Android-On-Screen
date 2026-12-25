@@ -52,6 +52,7 @@ import android.os.PowerManager;
 import androidx.annotation.AnyThread;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentSanitizer;
@@ -257,6 +258,20 @@ public class MainService extends Service {
 
     private static MainService instance;
 
+    /**
+     * M5-backlog (mDNS): the device's .local hostname, learned from the NSD
+     * registration callback (NsdServiceInfo.getHostName()). Android's built-in
+     * mDNS responder answers queries for "<hostname>.local" on the LAN, so
+     * browsers can use http://<hostname>.local:<webport>/ instead of the IP.
+     * Null until the service has been registered once.
+     */
+    private static volatile String sMdnsHostname;
+
+    /** M5-backlog (mDNS): the serviceInfo we constructed for registration — the
+     *  framework hands the listener a copy with fields stripped, so we keep our
+     *  own for the self-resolve fallback query. */
+    private NsdServiceInfo mRegisteredServiceInfo;
+
     private final NsdManager.RegistrationListener mNSDRegistrationListener = new NsdManager.RegistrationListener() {
         @Override
         public void onRegistrationFailed(NsdServiceInfo nsdServiceInfo, int i) {
@@ -271,6 +286,22 @@ public class MainService extends Service {
         @Override
         public void onServiceRegistered(NsdServiceInfo nsdServiceInfo) {
             Log.d(TAG, "NSD register for " + nsdServiceInfo);
+            // M5-backlog (mDNS): remember the .local hostname for the connect card
+            String host = extractNsdHostname(nsdServiceInfo);
+            sMdnsHostname = host;
+            Log.i("AOS-mDNS", "service registered, mDNS hostname: " + host);
+            if (host == null || host.isEmpty()) {
+                // Registration callbacks often leave the hostname unset on some Android
+                // versions. Fall back to resolving our own service: the SRV record's
+                // target carries the mDNS responder hostname (e.g. "Android_I02KKSET").
+                tryResolveHostname();
+                // Last resort: reverse-DNS our own bound IP. Android's mDNS responder
+                // answers PTR queries for its address (verified: 192.168.0.164 ->
+                // Android_I02KKSET.local), and netd's resolver consults it.
+                tryReverseLookupHostname();
+            } else {
+                Log.i("AOS-mDNS", "http://" + host + ".local resolves on the LAN");
+            }
         }
 
         @Override
@@ -278,6 +309,302 @@ public class MainService extends Service {
             Log.d(TAG, "NSD unregister for " + nsdServiceInfo);
         }
     };
+
+    /**
+     * M5-backlog (mDNS): pull the hostname out of an NsdServiceInfo. The public
+     * NsdServiceInfo.getHostName() only exists from API 34 (Android 14), so we
+     * reflect on it; older devices fall back to the (usually unset) hostname on
+     * the resolved InetAddress and ultimately to the self-resolve path.
+     */
+    @Nullable
+    private static String extractNsdHostname(NsdServiceInfo info) {
+        String host = null;
+        try {
+            java.lang.reflect.Method m = info.getClass().getMethod("getHostName");
+            Object r = m.invoke(info);
+            if (r instanceof String) {
+                host = (String) r;
+            }
+        } catch (Throwable ignored) {
+            // API < 34 or reflection blocked — fall through
+        }
+        if (host == null || host.isEmpty()) {
+            try {
+                java.net.InetAddress addr = info.getHost();
+                if (addr != null && addr.getHostAddress() != null) {
+                    // getHostName() may return the IP or null; only keep real names
+                    String n = addr.getHostName();
+                    if (n != null && !n.equals(addr.getHostAddress())) {
+                        host = n;
+                    }
+                }
+            } catch (Exception e) {
+                Log.w("AOS-mDNS", "hostname fallback threw: " + e);
+            }
+        }
+        if (host != null) {
+            while (host.endsWith(".")) {
+                host = host.substring(0, host.length() - 1);
+            }
+            if (host.toLowerCase().endsWith(".local")) {
+                host = host.substring(0, host.length() - 6);
+            }
+            if (host.isEmpty()) {
+                host = null;
+            }
+        }
+        return host;
+    }
+
+    /**
+     * M5-backlog (mDNS): resolve our own NSD registration to learn the mDNS
+     * responder hostname (SRV target). Best effort; the connect card simply
+     * stays without the .local line if this fails.
+     */
+    private void tryResolveHostname() {
+        if (mRegisteredServiceInfo == null) {
+            Log.w("AOS-mDNS", "self-resolve skipped: no registered service info");
+            return;
+        }
+        try {
+            final NsdManager nsdManager = (NsdManager) getSystemService(Context.NSD_SERVICE);
+            NsdServiceInfo query = new NsdServiceInfo();
+            query.setServiceName(mRegisteredServiceInfo.getServiceName());
+            query.setServiceType(mRegisteredServiceInfo.getServiceType());
+            nsdManager.resolveService(query, new NsdManager.ResolveListener() {
+                @Override
+                public void onResolveFailed(NsdServiceInfo failedInfo, int errorCode) {
+                    Log.w("AOS-mDNS", "self-resolve failed with code " + errorCode);
+                    tryReverseLookupHostname();
+                }
+
+                @Override
+                public void onServiceResolved(NsdServiceInfo resolved) {
+                    String h = extractNsdHostname(resolved);
+                    Log.i("AOS-mDNS", "self-resolve SRV target hostname: " + h);
+                    if (h == null || h.isEmpty()) {
+                        tryReverseLookupHostname();
+                        return;
+                    }
+                    sMdnsHostname = h;
+                    if (h != null && !h.isEmpty()) {
+                        Log.i("AOS-mDNS", "http://" + h + ".local resolves on the LAN");
+                    }
+                }
+            });
+        } catch (Exception e) {
+            Log.w("AOS-mDNS", "self-resolve threw: " + e);
+            tryReverseLookupHostname();
+        }
+    }
+
+    /**
+     * M5-backlog (mDNS): last-resort hostname discovery — query the LAN mDNS
+     * responder (224.0.0.251:5353) directly for the PTR record of our own bound
+     * IPv4 address. The platform resolver does NOT consult the multicast
+     * responder for reverse lookups (verified on Android 15: it just echoes the
+     * IP back), so we speak a minimal DNS query ourselves. Runs off the main
+     * thread; best effort only.
+     */
+    private void tryReverseLookupHostname() {
+        try {
+            final String boundIp = vncGetBoundIPv4();
+            if (boundIp == null || boundIp.isEmpty() || boundIp.equals("0.0.0.0")) {
+                Log.w("AOS-mDNS", "mDNS PTR lookup skipped: no bound IPv4");
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    String h = queryMdnsPtr(boundIp);
+                    Log.i("AOS-mDNS", "mDNS PTR lookup of " + boundIp + " -> " + h);
+                    if (h != null && !h.isEmpty() && sMdnsHostname == null) {
+                        sMdnsHostname = h;
+                        Log.i("AOS-mDNS", "mDNS PTR hostname: " + h + " -> http://" + h + ".local resolves on the LAN");
+                    }
+                } catch (Exception e) {
+                    Log.w("AOS-mDNS", "mDNS PTR lookup threw: " + e);
+                }
+            }, "aos-mdns-ptr").start();
+        } catch (Exception e) {
+            Log.w("AOS-mDNS", "mDNS PTR lookup setup threw: " + e);
+        }
+    }
+
+    /**
+     * Minimal mDNS PTR query: ask 224.0.0.251:5353 for the reverse-DNS name of
+     * {@code ip} and return the first answer with the .local suffix stripped,
+     * or null. Pure Java, no dependencies; ~2.5 s timeout.
+     */
+    @Nullable
+    private static String queryMdnsPtr(String ip) {
+        // reverse the octets: 192.168.0.164 -> 164.0.168.192.in-addr.arpa
+        String[] oct = ip.split("\\.");
+        if (oct.length != 4) return null;
+        StringBuilder qname = new StringBuilder();
+        for (int i = 3; i >= 0; i--) {
+            qname.append(oct[i]).append('.');
+        }
+        qname.append("in-addr.arpa");
+
+        // --- build the DNS query ---
+        java.io.ByteArrayOutputStream q = new java.io.ByteArrayOutputStream();
+        java.util.Random rnd = new java.util.Random();
+        int id = rnd.nextInt(0xFFFF);
+        writeShort(q, id);
+        writeShort(q, 0x0100);          // standard query, recursion desired
+        writeShort(q, 1);               // QDCOUNT
+        writeShort(q, 0);
+        writeShort(q, 0);
+        writeShort(q, 0);               // ARCOUNT
+        for (String label : qname.toString().split("\\.")) {
+            q.write(label.length());
+            for (byte b : label.getBytes(java.nio.charset.StandardCharsets.US_ASCII)) q.write(b);
+        }
+        q.write(0);                     // root label
+        writeShort(q, 12);              // TYPE PTR
+        writeShort(q, 1);               // CLASS IN
+
+        byte[] queryBytes = q.toByteArray();
+
+        java.net.MulticastSocket sock = null;
+        try {
+            sock = new java.net.MulticastSocket();
+            // RFC 6762: many mDNS responders (including Android's) only answer queries
+            // sourced from UDP port 5353. The platform mDNS daemon also holds 5353, so
+            // SO_REUSEADDR must be set BEFORE binding. Verified by host-side probe:
+            // queries from ephemeral ports get no reply at all on Android.
+            sock.setReuseAddress(true);
+            try {
+                sock.bind(new java.net.InetSocketAddress("/0.0.0.0", 5353));
+                Log.i("AOS-mDNS", "mDNS PTR socket bound to port 5353");
+            } catch (Exception bindErr) {
+                Log.w("AOS-mDNS", "mDNS PTR socket bind(5353) failed, using ephemeral port: " + bindErr);
+            }
+            sock.setSoTimeout(3000);
+            sock.setTimeToLive(2);
+            // join the mDNS multicast group on the interface that owns the bound IP
+            sock.joinGroup(new java.net.InetSocketAddress(java.net.InetAddress.getByName("224.0.0.251"), 5353),
+                    java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName(ip)));
+            sock.send(new java.net.DatagramPacket(queryBytes, queryBytes.length,
+                    java.net.InetAddress.getByName("224.0.0.251"), 5353));
+
+            // Loop: Android's responder regenerates the transaction ID, and we may receive
+            // unrelated traffic (avahi/noise, our own queries). Accept any PTR answer whose
+            // name ends in .local, sourced from port 5353, until the socket times out.
+            byte[] buf = new byte[1500];
+            long deadline = System.currentTimeMillis() + 6000;
+            while (System.currentTimeMillis() < deadline) {
+                java.net.DatagramPacket resp = new java.net.DatagramPacket(buf, buf.length);
+                try {
+                    sock.receive(resp);
+                } catch (java.net.SocketTimeoutException ste) {
+                    Log.d("AOS-mDNS", "mDNS PTR receive timed out after " + (6000 - (deadline - System.currentTimeMillis())) + "ms");
+                    return null;
+                }
+                if (resp.getPort() != 5353) continue;   // not an mDNS responder answer
+                String name = parseMdnsPtrAnswer(resp.getData(), resp.getLength(), id);
+                if (name != null) {
+                    Log.i("AOS-mDNS", "mDNS PTR answer parsed: " + name);
+                    return name;
+                }
+            }
+            return null;
+        } catch (Exception e) {
+            Log.w("AOS-mDNS", "mDNS PTR socket: " + e);
+            return null;
+        } finally {
+            if (sock != null) {
+                try {
+                    sock.leaveGroup(new java.net.InetSocketAddress(java.net.InetAddress.getByName("224.0.0.251"), 5353),
+                            java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName(ip)));
+                } catch (Exception ignore) { }
+                sock.close();
+            }
+        }
+    }
+
+    private static void writeShort(java.io.ByteArrayOutputStream out, int v) {
+        out.write((v >> 8) & 0xFF);
+        out.write(v & 0xFF);
+    }
+
+    /**
+     * Parse a DNS response, returning the first PTR answer's name (.local stripped).
+     * The transaction-ID check is intentionally NOT applied: Android's mDNS responder
+     * regenerates the ID (verified by host-side probe), so we match on source port 5353
+     * (caller) plus a PTR record ending in .local instead.
+     */
+    @Nullable
+    private static String parseMdnsPtrAnswer(byte[] msg, int len, int ignoredId) {
+        try {
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(msg, 0, len);
+            b.position(b.position() + 8);            // id + flags, qd, an, ns, ar
+            int qdcount = ((msg[4] & 0xFF) << 8) | (msg[5] & 0xFF);
+            int ancount = ((msg[6] & 0xFF) << 8) | (msg[7] & 0xFF);
+            // skip question section
+            for (int i = 0; i < qdcount; i++) {
+                skipDnsName(b);
+                b.position(b.position() + 4);        // qtype + qclass
+            }
+            for (int i = 0; i < ancount; i++) {
+                skipDnsName(b);
+                int type = (b.get() & 0xFF) << 8;
+                type |= b.get() & 0xFF;
+                b.position(b.position() + 6);        // class + ttl
+                int rdlen = ((b.get() & 0xFF) << 8) | (b.get() & 0xFF);
+                int rdStart = b.position();
+                if (type == 12) {                    // PTR
+                    String name = readDnsName(b);
+                    if (name.toLowerCase().endsWith(".local")) {
+                        name = name.substring(0, name.length() - 6);
+                    }
+                    if (!name.isEmpty()) return name;
+                }
+                b.position(rdStart + rdlen);
+            }
+            return null;
+        } catch (Exception e) {
+            Log.w("AOS-mDNS", "mDNS answer parse: " + e);
+            return null;
+        }
+    }
+
+    /** Advance past a (possibly compressed) DNS name. */
+    private static void skipDnsName(java.nio.ByteBuffer b) {
+        while (true) {
+            int l = b.get() & 0xFF;
+            if (l == 0) return;
+            if ((l & 0xC0) != 0) {
+                b.position(b.position() + 1);        // second byte of pointer
+                return;
+            }
+            b.position(b.position() + l);
+        }
+    }
+
+    /** Read a (possibly compressed) DNS name. */
+    private static String readDnsName(java.nio.ByteBuffer b) {
+        StringBuilder sb = new StringBuilder();
+        int saved = b.position();
+        boolean jumped = false;
+        while (true) {
+            int l = b.get() & 0xFF;
+            if (l == 0) break;
+            if ((l & 0xC0) != 0) {
+                int ptr = ((l & 0x3F) << 8) | (b.get() & 0xFF);
+                if (!jumped) saved = b.position();
+                jumped = true;
+                b.position(ptr);
+                continue;
+            }
+            for (int i = 0; i < l; i++) sb.append((char) (b.get() & 0xFF));
+            sb.append('.');
+        }
+        if (!jumped) saved = b.position();
+        b.position(saved);
+        if (sb.length() > 0) sb.setLength(sb.length() - 1);   // drop trailing dot
+        return sb.toString();
+    }
 
     static {
         // order is important here
@@ -1168,6 +1495,20 @@ public class MainService extends Service {
         }
     }
 
+    /**
+     * M5-backlog (mDNS): the device's .local hostname (no ".local" suffix), or null
+     * if it is not known yet (NSD registration not completed) or unusable.
+     */
+    @Nullable
+    public static String getMdnsHostname() {
+        String h = sMdnsHostname;
+        // underscores are rare but real in Android mDNS hostnames (e.g. "Android_I02KKSET")
+        if (h == null || h.isEmpty() || !h.matches("[A-Za-z0-9_-]+")) {
+            return null;
+        }
+        return h;
+    }
+
     public static boolean isServerActive() {
         try {
             return instance.vncIsActive();
@@ -1269,6 +1610,7 @@ public class MainService extends Service {
         serviceInfo.setServiceType("_rfb._tcp.");
         serviceInfo.setPort(port);
 
+        mRegisteredServiceInfo = serviceInfo;
         ((NsdManager)getSystemService(Context.NSD_SERVICE)).registerService(
                 serviceInfo,
                 NsdManager.PROTOCOL_DNS_SD,
