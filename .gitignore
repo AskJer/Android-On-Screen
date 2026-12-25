@@ -15,3 +15,8 @@
 
 # local logcat captures (per-device, prefiltered) — local artifacts, not committed
 logs/
+
+# M4: release signing secrets (see app/build.gradle signing template)
+keystore.properties
+*.jks
+*.keystore

@@ -15,7 +15,8 @@ android {
         minSdk 24
         targetSdk 36
         versionCode 68
-        versionName "2.22.3"
+        // M4 rebrand: our own version line starts here (upstream droidVNC-NG was 2.22.3)
+        versionName "1.0.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -37,6 +38,29 @@ android {
             optimization {
                 enable = true
             }
+            // M4: release signing setup. Debug builds are signed with the debug key
+            // (fine for LAN self-use). When release keys are ready:
+            //   1. keytool -genkeypair -v -keystore keystore.properties ... (create aos-release.jks)
+            //   2. create keystore.properties at repo root (gitignored):
+            //        storeFile=/absolute/path/to/aos-release.jks
+            //        storePassword=...
+            //        keyAlias=aos
+            //        keyPassword=...
+            //   3. uncomment the signingConfig block below.
+            // If keystore.properties is absent the release build stays unsigned — never fails.
+            //if (project.file("../keystore.properties").exists()) {
+            //    def ks = new Properties()
+            //    ks.load(new FileInputStream(project.file("../keystore.properties")))
+            //    signingConfigs {
+            //        create("release") {
+            //            storeFile project.file(ks.getProperty("storeFile"))
+            //            storePassword ks.getProperty("storePassword")
+            //            keyAlias ks.getProperty("keyAlias")
+            //            keyPassword ks.getProperty("keyPassword")
+            //        }
+            //    }
+            //}
+            //signingConfig signingConfigs.release
         }
     }
 

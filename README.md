@@ -38,11 +38,12 @@ mouse, keyboard, and touch control.
 
 No accounts. No cloud. No client software to install on your device. Nothing leaves your LAN.
 
-> **Project status: early / planning.** This project is currently being assembled on top of
-> [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3. Core screen-sharing and
-> browser-control functionality works upstream today; the LAN-only enforcement, mandatory
-> password gate, and URL-first UX described below are tracked in
-> [Plan.md](Plan.md) and are being implemented as milestones M1–M2.
+> **Project status: core features complete.** Built on
+> [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3 with this project's additions:
+> LAN-only enforcement, mandatory password gate, URL-first UX (connect card + QR +
+> connection-activity log), audio streaming to the browser, and phone-silencing while
+> streaming — all implemented and device-verified. Remaining items (multi-device pass, TLS,
+> packaging polish) are tracked in [Plan.md](Plan.md).
 
 ## How it works
 
@@ -68,7 +69,19 @@ several browser tabs.
 
 ## Features
 
-Working today (inherited from the droidVNC-NG foundation):
+**Added by this project:**
+
+- **LAN-only enforcement** — binds to the WiFi interface only and accepts connections solely
+  from devices on the same subnet (fail-closed native peer filter); no USB/adb, no
+  hotspot/direct-connect mode, no internet exposure paths
+- **Mandatory password** — the device refuses to start the server until a password is set
+- **URL-first UX** — the connection URL shown large on the Android screen (live-updating,
+  copyable, QR code), an mDNS `http://<hostname>.local:…` alternative, and an on-device
+  log of connection attempts (who connected, who was refused)
+- **Audio streaming to the browser** — device audio is captured (Android 10+) and streamed
+  over a WebSocket to the noVNC page, with an optional "silence phone while streaming" mode
+
+**Inherited from the droidVNC-NG foundation:**
 
 - Live screen streaming with optional server-side scaling
 - Remote mouse, keyboard, and touch control (input via AccessibilityService; enable once in
@@ -79,15 +92,34 @@ Working today (inherited from the droidVNC-NG foundation):
 - Keyboard shortcuts for Home / Back / Recents / Power / volume
 - Zeroconf/Bonjour device discovery, optional start-on-boot
 
-Planned for this project (see [Plan.md](Plan.md)):
+Planned next (see [Plan.md](Plan.md)): multi-device verification pass, optional TLS, and
+packaging/docs polish.
 
-- **LAN-only enforcement** — bind to the WiFi interface only; accept connections solely from
-  devices on the same private (RFC 1918) subnet; no USB/adb, no hotspot/direct-connect mode,
-  no internet exposure paths
-- **Mandatory password** — the device refuses to start the server until a password is set
-- **URL-first UX** — the connection URL shown large on the Android screen (live-updating,
-  copyable, QR code), plus an on-device log of connection attempts
-- Rebranding and universal-browser walkthrough documentation
+## Quick start (LAN walkthrough)
+
+**On the Android device** (one-time setup):
+
+1. Install the app and connect it to WiFi on your LAN.
+2. Open **Android-On-Screen**, set a **Password** in Settings (required — the server will not
+   start without one).
+3. Grant the permissions the dashboard lists: **Screen Capturing** (tap the row, accept the
+   Android prompt) and **Input** (enables the Accessibility Service — one-time grant, it
+   persists across reboots).
+4. Press **Start**.
+
+**On any computer/TV/phone with a modern browser** (Windows, macOS, Linux, Chromebook,
+iPhone/Android/iPad, smart TV — nothing to install):
+
+1. Make sure it is on the **same WiFi network** as the Android device.
+2. Read the URL off the Android screen — it looks like
+   `http://192.168.1.42:5800/vnc.html?autoconnect=true&show_dot=true&host=192.168.1.42&port=5900`
+   — or tap **Copy URL**, or scan the QR code with your phone's camera.
+3. Open it in your browser and enter the password you set on the Android device.
+4. You now have full screen + input + (on Android 10+) audio control from that browser.
+
+Devices that only speak raw VNC (a desktop VNC viewer) can also connect directly to port
+**5900** — but browsers are the intended client. Multiple devices? Open multiple tabs; each
+Android device has its own URL.
 
 ## Requirements
 
@@ -137,6 +169,7 @@ This project stands on the shoulders of excellent open-source software:
 | [libvncserver](https://github.com/LibVNC/libvncserver) | VNC protocol server library | GPL-2.0 |
 | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) | Fast JPEG encoding (Tight VNC) | IJG / BSD-style (see `libjpeg-turbo/LICENSE.md`) |
 | [noVNC](https://github.com/novnc/noVNC) | HTML5 browser VNC client (v1.3.0 submodule) | MPL-2.0 |
+| [ZXing](https://github.com/zxing/zxing) `core` | QR code rendering of the connect URL | Apache-2.0 |
 | Android MediaProjection / AccessibilityService | Platform screen capture & input injection | — (Android SDK) |
 
 Full source for all components is included via git submodules, and this repository's
@@ -145,7 +178,8 @@ complete corresponding source is always available per the GPL.
 ## License
 
 **GPL-2.0-only** — same license as the upstream droidVNC-NG project, which this repository
-vendors and modifies. See [COPYING](COPYING) for the full license text.
+vendors and modifies. See [COPYING](COPYING) for the full license text and
+[doc/LICENSES.md](doc/LICENSES.md) for the component-by-component license audit.
 
 In short: you are free to use, modify, and redistribute this project, including commercially,
 provided that redistributed versions remain GPL-2.0 open source and include their source.
