@@ -83,6 +83,51 @@ static int aosCidrContainsV6(const struct in6_addr *peer, const struct in6_addr 
     return 1;
 }
 
+/* M2: report a DENY to the Java layer so it shows up in the on-device
+   event log (MainService.onAosPeerBlocked -> AosEventLog). Runs on a
+   libvncserver listener thread, so attach to the JVM first. Never fatal:
+   logging must not change the DENY decision. */
+static void aosReportBlocked(const char *context, const char *peer, const char *reason)
+{
+    JNIEnv *env = NULL;
+    int attached = 0;
+    if (theVM == NULL) return;
+    jint rc = (*theVM)->GetEnv(theVM, (void **) &env, JNI_VERSION_1_6);
+    if (rc == JNI_EDETACHED) {
+        if ((*theVM)->AttachCurrentThread(theVM, &env, NULL) != 0) {
+            __android_log_print(ANDROID_LOG_ERROR, AOS_PEER_FILTER_TAG,
+                    "reportBlocked(%s): could not attach thread, event not logged", context);
+            return;
+        }
+        attached = 1;
+    } else if (rc != JNI_OK || env == NULL) {
+        return;
+    }
+
+    jclass cls = (*env)->FindClass(env, "com/androidonscreen/app/MainService");
+    if (cls != NULL) {
+        jmethodID mid = (*env)->GetStaticMethodID(env, cls, "onAosPeerBlocked",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+        if (mid != NULL) {
+            jstring jContext = (*env)->NewStringUTF(env, context ? context : "?");
+            jstring jPeer = (*env)->NewStringUTF(env, peer ? peer : "unknown");
+            jstring jReason = (*env)->NewStringUTF(env, reason ? reason : "denied");
+            (*env)->CallStaticVoidMethod(env, cls, mid, jContext, jPeer, jReason);
+            if ((*env)->ExceptionCheck(env))
+                (*env)->ExceptionDescribe(env);
+            (*env)->DeleteLocalRef(env, cls);
+            (*env)->DeleteLocalRef(env, jContext);
+            (*env)->DeleteLocalRef(env, jPeer);
+            (*env)->DeleteLocalRef(env, jReason);
+        }
+    } else {
+        (*env)->ExceptionClear(env);
+    }
+
+    if (attached)
+        (*theVM)->DetachCurrentThread(theVM);
+}
+
 /* rfbScreenInfo::peerFilterHook — called from listenerRun() ("rfb") and
    httpCheckFds() ("http") right after accept(). Return rfbTRUE to allow. */
 static rfbBool aosPeerFilterHook(rfbScreenInfoPtr screen, struct sockaddr *sa, int socklen, const char *context)
@@ -92,11 +137,13 @@ static rfbBool aosPeerFilterHook(rfbScreenInfoPtr screen, struct sockaddr *sa, i
     if (aosPeerFilter.count < 0) {
         __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
                 "peerFilter(%s): table not set yet, DENYING all peers (fail-closed)", context);
+        aosReportBlocked(context, NULL, "LAN table not ready (fail-closed)");
         return FALSE;
     }
     if (sa == NULL) {
         __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
                 "peerFilter(%s): no peer address, DENYING", context);
+        aosReportBlocked(context, NULL, "no peer address");
         return FALSE;
     }
 
@@ -132,12 +179,14 @@ static rfbBool aosPeerFilterHook(rfbScreenInfoPtr screen, struct sockaddr *sa, i
         }
         __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
                 "peerFilter(%s): DENY %s (not in LAN table)", context, peerStr);
+        aosReportBlocked(context, peerStr, "not on LAN");
         return FALSE;
     }
 #endif
 
     __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
             "peerFilter(%s): DENY unknown address family %d", context, (int) sa->sa_family);
+    aosReportBlocked(context, NULL, "unknown address family");
     return FALSE;
 }
 

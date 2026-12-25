@@ -27,6 +27,17 @@
     <string name="main_activity_input">Input</string>
     <string name="main_activity_start_on_boot">Start on Boot</string>
     <string name="main_activity_connections">Connections</string>
+
+    <!-- M2: URL-first UX -->
+    <string name="m2_connect_with_browser">Connect from any browser on this network</string>
+    <string name="m2_copy_url">Copy URL</string>
+    <string name="m2_url_copied">Connect URL copied to clipboard</string>
+    <string name="m2_waiting">Waiting for connections…</string>
+    <string name="m2_clients_connected">%1$s client(s) connected</string>
+    <string name="m2_qr_description">QR code of the connect URL</string>
+    <string name="m2_event_log_heading">Connection activity</string>
+    <string name="m2_event_log_empty">No connection activity yet</string>
+    <string name="m2_event_entry">%1$s  %2$s  %3$s</string>
     <string name="main_activity_connection_from">From %1$s</string>
     <string name="main_activity_connection_to">To %1$s</string>
     <string name="main_activity_connection_to_repeater">To %1$s with ID %2$s</string>

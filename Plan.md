@@ -7,9 +7,9 @@
 macOS (Apple Mac), Linux, Chromebook, other phones/tablets, even smart TVs with browsers —
 via a VNC-style onscreen interface, LAN-only.
 
-**Status:** M0 complete, M1 (security core) complete, **M5A audio complete** (owner-verified
-in a real browser), **M5B silence-phone-while-streaming complete** (owner-verified: browser-only
-audio while connected, phone audio restored on disconnect). Next up: M2–M5 backlog.
+**Status:** M0, M1 (security core), **M2 (URL-first UX)** and **M5A/M5B audio** all complete
+(audio owner-verified in a real browser: browser-only audio while connected, phone audio
+restored on disconnect). Next up: M3 (needs a second device) + M4/M5 backlog.
 
 ---
 
@@ -223,10 +223,24 @@ and ship complete corresponding source.
       (same/other-subnet, loopback, ULA/link-local v6, cross-family, malformed-input fail-closed,
       boundary prefixes).
 
-### M2 — URL-first UX (R3) `[ ]`
-- [ ] Main screen: large live URL + copy button (+ QR code)
-- [ ] Handle IP change / reconnect gracefully; "waiting for connection" states
-- [ ] Connection attempt log visible on-device (who connected/blocked)
+### M2 — URL-first UX (R3) `[x]` — complete 2026-12-25
+- [x] Main screen: large live URL + copy button (+ QR code) — new connect card at the top of
+      the main screen, shown only while the server is active: selectable monospace URL (same
+      shape as the share link, `http://<ip>:<port-100>/vnc.html?autoconnect=true&show_dot=true…`),
+      Copy-URL button (clipboard + toast), and a QR code (zxing core 3.5.3, Apache-2.0,
+      GPL-2.0-compatible; generated off the main thread). Verified on-device via screencap.
+- [x] Handle IP change / reconnect gracefully; "waiting for connection" states — the card is
+      refreshed from `updateAddressesDisplay()`, which the ConnectivityManager callback already
+      calls on available/lost, so IP changes and reconnects update URL + QR automatically;
+      card hides when the server stops or no IPv4 exists. Status line shows
+      "Waiting for connections…" / "N client(s) connected" (driven by the 1 s client-list poll).
+- [x] Connection attempt log visible on-device (who connected/blocked) — new `AosEventLog`
+      (thread-safe ring buffer, 200 entries) fed by `onClientConnected`/`onClientDisconnected`
+      and, for BLOCK events, a new native `aosReportBlocked()` JNI callback on every peer-filter
+      DENY (fail-closed, off-LAN, unknown family). Rides the existing ACTION_GET_CLIENTS
+      broadcast as `EXTRA_EVENTS` (capped at 50 for transport); rendered as a selectable
+      "Connection activity" list under the connections section. Verified on-device: connect and
+      disconnect entries from the Node test suite visible in a screencap.
 
 ### M3 — Multi-device friendliness `[ ]`
 - [ ] Verify two devices on one LAN with distinct URLs from one browser
@@ -455,3 +469,11 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   (Apple Mac), Linux, Chromebook, Android/iOS phones & tablets, and smart TVs with browsers
   (with an honest caveat about TV browser limitations). R2, architecture diagram, M4 test
   matrix, and walkthrough wording broadened to match.
+- **2026-12-25** — **M2 complete — URL-first UX (R3).** Connect card (large selectable URL +
+  Copy button + QR via zxing 3.5.3) tops the main screen while the server is active; IP changes
+  and reconnects handled through the existing network callback path; status line tracks client
+  count. New `AosEventLog` ring buffer + native `aosReportBlocked()` DENY hook put connects,
+  disconnects and LAN-blocked peers into an on-device "Connection activity" log, transported
+  over the existing ACTION_GET_CLIENTS broadcast (`EXTRA_EVENTS`). 7 new JVM unit tests
+  (AosEventLog round-trip/ring-cap/garbage-tolerance) + 3 QR-encoding tests, all green;
+  on-device verified via screencap (card, QR, status, log entries); full Node suite still 10/10.

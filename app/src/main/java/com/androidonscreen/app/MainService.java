@@ -64,6 +64,7 @@ import android.view.Display;
 import androidx.core.app.NotificationCompat;
 
 import com.androidonscreen.app.audio.AosAudio;
+import com.androidonscreen.app.server.AosEventLog;
 import com.androidonscreen.app.audio.AosPhoneMute;
 import com.androidonscreen.app.capture.mediaprojection.MediaProjectionRequestActivity;
 import com.androidonscreen.app.capture.mediaprojection.MediaProjectionService;
@@ -124,6 +125,8 @@ public class MainService extends Service {
     public static final String ACTION_GET_CLIENTS = "com.androidonscreen.app.ACTION_GET_CLIENTS";
     public static final String EXTRA_RECEIVER = "com.androidonscreen.app.EXTRA_RECEIVER";
     public static final String EXTRA_CLIENTS = "com.androidonscreen.app.EXTRA_CLIENTS";
+    /** M2: JSON array of recent connection events (newest first), piggy-backed on ACTION_GET_CLIENTS answers. */
+    public static final String EXTRA_EVENTS = "com.androidonscreen.app.EXTRA_EVENTS";
     public static final String ACTION_DISCONNECT = "com.androidonscreen.app.ACTION_DISCONNECT";
     public static final String EXTRA_CLIENT_CONNECTION_ID = "com.androidonscreen.app.EXTRA_CLIENT_CONNECTION_ID";
     public static final String EXTRA_CLIENT_REQUEST_ID = "com.androidonscreen.app.EXTRA_CLIENT_REQUEST_ID";
@@ -302,6 +305,20 @@ public class MainService extends Service {
     // ================================================================================
     private static final String TAG_AUTH_GATE = "AOS-AuthGate";
     private static final String TAG_LAN = "AOS-LanGuard";
+    private static final String TAG_EVENT = "AOS-EventLog";
+
+    /**
+     * M2: called from the native LAN peer-filter hook (aosPeerFilterHook in droidvnc-ng.c)
+     * on every DENY, so off-LAN / malformed connection attempts show up in the on-device
+     * event log. Runs on a libvncserver listener thread — AosEventLog is thread-safe.
+     */
+    @Keep
+    @SuppressWarnings("unused")
+    public static void onAosPeerBlocked(String context, String peer, String reason) {
+        String msg = (peer != null ? peer : "unknown") + " refused (" + context + ": " + reason + ")";
+        AosEventLog.add(AosEventLog.Type.BLOCK, msg);
+        Log.w(TAG_LAN, "blocked peer reported to event log: " + msg);
+    }
 
     /** @return the active WiFi network, or null if none is up. */
     private Network getWifiNetwork() {
@@ -876,6 +893,8 @@ public class MainService extends Service {
                 // Send explicit Intent
                 Intent answer = new Intent(intent.getAction());
                 answer.putExtra(EXTRA_CLIENTS, clientList.toJson());
+                // M2: piggy-back the on-device connection event log (newest first, capped for transport)
+                answer.putExtra(EXTRA_EVENTS, AosEventLog.toJsonForTransport());
                 answer.setPackage(intent.getStringExtra(EXTRA_RECEIVER));
                 sendBroadcast(answer);
                 return START_STICKY;
@@ -942,6 +961,15 @@ public class MainService extends Service {
     static void onClientConnected(long client) {
         Log.d(TAG, "onClientConnected: client " + client);
 
+        // M2: record who connected (remote host when the native side can tell us)
+        try {
+            String host = instance != null ? instance.vncGetRemoteHost(client) : null;
+            AosEventLog.add(AosEventLog.Type.CONNECT, host != null ? host : "client " + client);
+            Log.d(TAG_EVENT, "event: CONNECT " + host);
+        } catch (Throwable t) {
+            Log.e(TAG_EVENT, "onClientConnected: event log failed: " + t);
+        }
+
         try {
             instance.mWakeLock.acquire();
             Utils.withLock(instance.mConnectedClientsLock.writeLock(), () -> instance.mConnectedClients.add(client));
@@ -969,6 +997,15 @@ public class MainService extends Service {
     @Keep
     static void onClientDisconnected(long client) {
         Log.d(TAG, "onClientDisconnected: client " + client);
+
+        // M2: record the disconnect while we can still ask the native side for the host
+        try {
+            String host = instance != null ? instance.vncGetRemoteHost(client) : null;
+            AosEventLog.add(AosEventLog.Type.DISCONNECT, host != null ? host : "client " + client);
+            Log.d(TAG_EVENT, "event: DISCONNECT " + host);
+        } catch (Throwable t) {
+            Log.e(TAG_EVENT, "onClientDisconnected: event log failed: " + t);
+        }
 
         try {
             InputService.removeClient(client);

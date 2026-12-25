@@ -6,4 +6,6 @@
     <color name="granted">@android:color/holo_green_dark</color>
     <color name="denied">@android:color/holo_red_dark</color>
     <color name="fallback">@android:color/holo_orange_dark</color>
+    <!-- M2: soft tint behind the connect card so the URL stands out -->
+    <color name="connect_card_background">#1A03DAC5</color>
 </resources>

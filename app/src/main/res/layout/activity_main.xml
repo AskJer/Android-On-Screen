@@ -11,6 +11,66 @@
         android:orientation="vertical"
         android:padding="10dip">
 
+        <!-- M2: connect card — the URL-first UX. Shown only while the server is active. -->
+        <LinearLayout
+            android:id="@+id/connectCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/connect_card_background"
+            android:padding="12dp"
+            android:layout_marginBottom="10dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/m2_connect_with_browser"
+                android:textAppearance="@style/TextAppearance.AppCompat.Large"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/connectUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textIsSelectable="true"
+                android:typeface="monospace"
+                android:textSize="17sp"
+                android:hyphenationFrequency="none"
+                android:text="@string/m2_waiting" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical">
+
+                <Button
+                    android:id="@+id/copyUrlButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/m2_copy_url" />
+
+                <TextView
+                    android:id="@+id/connectStatus"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/m2_waiting" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/connectQr"
+                android:layout_width="220dp"
+                android:layout_height="220dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="8dp"
+                android:contentDescription="@string/m2_qr_description" />
+        </LinearLayout>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -616,6 +676,25 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="1dp"
             android:padding="10dp"
+            android:visibility="gone" />
+
+        <!-- M2: on-device connection attempt log (connected / disconnected / blocked) -->
+        <TextView
+            android:id="@+id/eventLogHeading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/m2_event_log_heading"
+            android:textAppearance="@style/TextAppearance.AppCompat.Large"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/eventLogText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="10dp"
+            android:typeface="monospace"
+            android:textSize="12sp"
+            android:textIsSelectable="true"
             android:visibility="gone" />
 
 

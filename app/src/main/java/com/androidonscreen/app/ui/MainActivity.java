@@ -24,6 +24,8 @@ package com.androidonscreen.app.ui;
 import android.Manifest;
 import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -65,6 +67,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.AdapterView;
+import android.widget.ImageView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -95,9 +98,23 @@ import com.androidonscreen.app.input.InputKeyShortcut;
 import com.androidonscreen.app.input.InputKeyShortcutSetupActivity;
 import com.androidonscreen.app.input.InputKeysyms;
 import com.androidonscreen.app.input.InputRequestActivity;
+import com.androidonscreen.app.server.AosEventLog;
 import com.androidonscreen.app.server.ClientList;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+
 import java.net.NetworkInterface;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -112,6 +129,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
+    private static final String TAG_M2 = "AOS-UI";
     private static final String PREFS_KEY_REVERSE_VNC_LAST_HOST = "reverse_vnc_last_host" ;
     private static final String PREFS_KEY_REPEATER_VNC_LAST_HOST = "repeater_vnc_last_host" ;
     private static final String PREFS_KEY_REPEATER_VNC_LAST_ID = "repeater_vnc_last_id" ;
@@ -133,6 +151,15 @@ public class MainActivity extends AppCompatActivity {
     private final Handler mClientListHandler = new Handler(Looper.getMainLooper());
     private BroadcastReceiver mClientListBroadcastReceiver;
     private final ConcurrentHashMap<Long, String> mNetworkInterfaces = new ConcurrentHashMap<>();
+
+    // M2: URL-first connect card + connection event log
+    private TextView mConnectUrl;
+    private TextView mConnectStatus;
+    private ImageView mConnectQr;
+    private String mLastQrUrl;
+    private String mLastConnectUrl;
+    private final ExecutorService mQrExecutor = Executors.newSingleThreadExecutor();
+    private final SimpleDateFormat mEventLogTimeFormat = new SimpleDateFormat("HH:mm:ss", Locale.US);
     private Spinner mNetworkInterfaceSpinner;
     private ArrayAdapter<String> mNetworkInterfaceAdapter;
 
@@ -199,6 +226,22 @@ public class MainActivity extends AppCompatActivity {
         keyShortcutsButton.setEnabled(!prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_VIEW_ONLY, mDefaults.getViewOnly()));
 
         mAddress = findViewById(R.id.address);
+
+        // M2: wire up the connect card (URL + copy + QR) — shown only while the server is active
+        mConnectUrl = findViewById(R.id.connectUrl);
+        mConnectStatus = findViewById(R.id.connectStatus);
+        mConnectQr = findViewById(R.id.connectQr);
+        Button copyUrlButton = findViewById(R.id.copyUrlButton);
+        copyUrlButton.setOnClickListener(view -> {
+            if (mLastConnectUrl == null) {
+                Log.w(TAG_M2, "copy URL pressed but no connect URL is set");
+                return;
+            }
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("Android-On-Screen URL", mLastConnectUrl));
+            Log.d(TAG_M2, "connect URL copied to clipboard: " + mLastConnectUrl);
+            Toast.makeText(MainActivity.this, R.string.m2_url_copied, Toast.LENGTH_SHORT).show();
+        });
 
         // Wire up network interface spinner
         mNetworkInterfaceSpinner = findViewById(R.id.settings_interface);
@@ -1061,6 +1104,7 @@ public class MainActivity extends AppCompatActivity {
 
         if(!MainService.isServerActive()) {
             mAddress.setVisibility(View.GONE);
+            hideConnectCard(); // M2
             return;
         }
 
@@ -1075,8 +1119,13 @@ public class MainActivity extends AppCompatActivity {
                 // We might still be listening on IPv6.
                 // Simply hide the address display UI in this case.
                 mAddress.setVisibility(View.GONE);
+                hideConnectCard(); // M2: nothing to connect to without an IPv4
                 return;
             }
+            // M2: refresh the connect card with the current first non-loopback IPv4.
+            // The network callback (onAvailable/onLost) funnels through here too, so
+            // IP changes/reconnects update the card (and QR) automatically.
+            updateConnectCard(hosts);
             StringBuilder sb = new StringBuilder();
             sb.append(getString(R.string.main_activity_address)).append(" ");
             if(hosts.size() == 1 && hosts.get(0).equals("127.0.0.1")) {
@@ -1126,6 +1175,107 @@ public class MainActivity extends AppCompatActivity {
         unregisterReceiver(mMainServiceBroadcastReceiver);
         ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(mNetworkCallback);
         unregisterReceiver(mWifiApStateChangedReceiver);
+        mQrExecutor.shutdown(); // M2
+    }
+
+    // ================================================================================
+    // M2: URL-first connect card + on-device connection event log
+    // ================================================================================
+
+    /** Pick the display URL host: first non-loopback IPv4, else 127.0.0.1. */
+    private String pickConnectHost(ArrayList<String> hosts) {
+        for (String h : hosts) {
+            if (!"127.0.0.1".equals(h)) {
+                return h;
+            }
+        }
+        return hosts.isEmpty() ? null : hosts.get(0);
+    }
+
+    private void updateConnectCard(ArrayList<String> hosts) {
+        String host = pickConnectHost(hosts);
+        if (host == null) {
+            hideConnectCard();
+            return;
+        }
+        int port = MainService.getPort();
+        // same URL shape as the share-link span above (noVNC web UI on port-100)
+        String url = "http://" + host + ":" + (port - 100) + "/vnc.html?autoconnect=true&show_dot=true&host=" + host + "&port=" + port;
+        mLastConnectUrl = url;
+        Log.d(TAG_M2, "connect card URL: " + url);
+        mConnectUrl.setText(url);
+        if (!url.equals(mLastQrUrl)) {
+            mLastQrUrl = url;
+            generateQr(url);
+        }
+        findViewById(R.id.connectCard).setVisibility(View.VISIBLE);
+    }
+
+    private void hideConnectCard() {
+        mLastConnectUrl = null;
+        mLastQrUrl = null;
+        findViewById(R.id.connectCard).setVisibility(View.GONE);
+    }
+
+    /** Render a QR code for [url] off the main thread (zxing is pure Java). */
+    private void generateQr(String url) {
+        final int sizePx = (int) (220 * getResources().getDisplayMetrics().density);
+        mQrExecutor.execute(() -> {
+            try {
+                java.util.Map<EncodeHintType, Object> hints = new java.util.HashMap<>();
+                hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+                hints.put(EncodeHintType.MARGIN, 1);
+                BitMatrix matrix = new QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, sizePx, sizePx, hints);
+                Bitmap bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565);
+                for (int x = 0; x < sizePx; x++) {
+                    for (int y = 0; y < sizePx; y++) {
+                        bmp.setPixel(x, y, matrix.get(x, y) ? Color.BLACK : Color.WHITE);
+                    }
+                }
+                Log.d(TAG_M2, "QR generated: " + sizePx + "x" + sizePx + " for " + url);
+                mConnectQr.post(() -> mConnectQr.setImageBitmap(bmp));
+            } catch (Exception e) {
+                Log.e(TAG_M2, "QR generation failed (URL text still copyable): " + e);
+            }
+        });
+    }
+
+    /** Update the connect-card status line from the latest client list. */
+    private void updateConnectStatus(int connectedCount) {
+        if (connectedCount > 0) {
+            mConnectStatus.setText(getString(R.string.m2_clients_connected, String.valueOf(connectedCount)));
+        } else {
+            mConnectStatus.setText(R.string.m2_waiting);
+        }
+    }
+
+    /** Render the connection event log (newest first) under the connections section. */
+    private void updateEventLogDisplay(String eventsJson) {
+        TextView heading = findViewById(R.id.eventLogHeading);
+        TextView text = findViewById(R.id.eventLogText);
+        java.util.List<AosEventLog.Event> events = AosEventLog.parseForTransport(eventsJson);
+        if (events == null) {
+            events = java.util.Collections.emptyList();
+        }
+        if (events.isEmpty()) {
+            heading.setVisibility(View.GONE);
+            text.setVisibility(View.GONE);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (AosEventLog.Event e : events) {
+            sb.append(mEventLogTimeFormat.format(new Date(e.getTs())));
+            sb.append("  ");
+            switch (e.getType()) {
+                case "CONNECT": sb.append("+"); break;
+                case "BLOCK": sb.append("x"); break;
+                default: sb.append("-"); break;
+            }
+            sb.append("  ").append(e.getMessage()).append('\n');
+        }
+        text.setText(sb.toString().trim());
+        heading.setVisibility(View.VISIBLE);
+        text.setVisibility(View.VISIBLE);
     }
 
     private void onServerStarted() {
@@ -1205,6 +1355,9 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onReceive(Context context, Intent intent) {
                 ClientList clientList = ClientList.fromJson(intent.getStringExtra(MainService.EXTRA_CLIENTS));
+                // M2: connect-card status line + connection event log ride along on the same broadcast
+                updateConnectStatus(clientList.getClients().size());
+                updateEventLogDisplay(intent.getStringExtra(MainService.EXTRA_EVENTS));
                 if(clientList.getClients().isEmpty()) {
                     // hide connections list
                     findViewById(R.id.connectionsHeading).setVisibility(View.GONE);
