@@ -9,7 +9,8 @@ via a VNC-style onscreen interface, LAN-only.
 
 **Status:** M0, M1 (security core), **M2 (URL-first UX)** and **M5A/M5B audio** all complete
 (audio owner-verified in a real browser: browser-only audio while connected, phone audio
-restored on disconnect). Next up: M3 (needs a second device) + M4/M5 backlog.
+restored on disconnect). **Three-device test environment live 2026-12-25** (Android 7 / 9 / 10),
+each serving and passing the Node suite 9/10. Next up: finish M3/M4 + M5 backlog.
 
 ---
 
@@ -242,17 +243,28 @@ and ship complete corresponding source.
       "Connection activity" list under the connections section. Verified on-device: connect and
       disconnect entries from the Node test suite visible in a screencap.
 
-### M3 — Multi-device friendliness `[ ]`
-- [ ] Verify two devices on one LAN with distinct URLs from one browser
+### M3 — Multi-device friendliness `[~]` — three-device test env live 2026-12-25
+- [x] Verify two devices on one LAN with distinct URLs from one browser — **superseded by a
+      three-device env** (Blackview BV5500Pro A9 @ 192.168.0.70, LG Stylo 6 A10 @ 192.168.0.64,
+      LG X210 A7 @ 192.168.0.188). Each serves its own URL (HTTP 200 + connect card confirmed
+      by screencap on all three) and passes the Node suite 9/10 per device.
 - [ ] Optional: per-device friendly name in browser tab title / noVNC page title
 
-### M4 — Packaging & docs `[ ]`
-- [ ] Rebrand (name/icon), release signing setup (debug for now, release keys later)
-- [ ] README: LAN walkthrough for any modern-browser device (Windows, macOS, Linux,
-      Chromebook, phones/tablets, smart TVs) + Android setup
-- [ ] License compliance audit (GPL notices, submodule licenses) 
-- [ ] Test matrix pass: Android 7+ representative devices; Chrome/Edge/Firefox (Windows),
+### M4 — Packaging & docs `[~]`
+- [x] Rebrand (name/icon), release signing setup (debug for now, release keys later) —
+      rebrand + icons committed; signing template in `app/build.gradle` (release keys still
+      owner-supplied)
+- [x] README: LAN walkthrough for any modern-browser device (Windows, macOS, Linux,
+      Chromebook, phones/tablets, smart TVs) + Android setup — universal-browser wording
+      done 2026-12-24
+- [x] License compliance audit (GPL notices, submodule licenses) — `doc/LICENSES.md`
+      committed (c7d61cf)
+- [~] Test matrix pass: Android 7+ representative devices; Chrome/Edge/Firefox (Windows),
       Chrome/Firefox (Linux), Safari (macOS/iOS), Chrome (Android), TV browser (best-effort)
+      — Android side verified 2026-12-25 on A7 (LG X210), A9 (Blackview BV5500Pro) and A10
+      (LG Stylo 6): each serves and passes the Node suite 9/10 (T10 audio expected-fail below
+      API 29; on A10 pending the AudioRecord state=0 follow-up). Browser matrix still needs
+      an owner pass.
 
 ### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
@@ -330,9 +342,20 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
       the browsing device. Closing the browser tab, the audio comes out of the Android device."
       Logcat evidence: connect → `SILENCING phone (media volume 15 → 0)`; disconnect → restore.
 
-### M5 — Nice-to-haves (backlog, discuss later) `[ ]`
-- mDNS name (`http://myphone.local:PORT`) so users don't need IPs
-- Optional TLS (self-signed warning tradeoff vs. LAN threat model)
+### M5 — Nice-to-haves (backlog, discuss later) `[~]`
+- [~] mDNS name (`http://myphone.local:PORT`) so users don't need IPs — **investigated and
+      timeboxed 2026-12-25; shipped behavior is graceful IP-only degradation.** Findings:
+      the platform mDNS daemon holds UDP 5353 exclusively — our own responder socket fails
+      `bind(5353)` with `SocketException: already bound` even with SO_REUSEADDR (SO_REUSEPORT
+      via reflection untried; even if it bound, the kernel would load-balance queries away
+      from the platform responder and could degrade other apps). Host probe
+      (`tools/mdns-probe/probe.py`) shows Q730 advertising `Android.local`, X210/A7 not
+      answering PTR at all, and `net.hostname` not matching the advertised name; browser-side
+      `.local` resolution is also unreliable (responders ignore non-5353-sourced queries).
+      The connect card already shows the IP URL + QR, which satisfies R3 without mDNS.
+      Duplicate concurrent PTR queries per start (tryResolveHostname fallback +
+      tryReverseLookupHostname both firing) were deduped 2026-12-25.
+- [ ] Optional TLS (self-signed warning tradeoff vs. LAN threat model)
 
 ---
 
@@ -344,7 +367,8 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
 | Q2 | ~~JDK 25 vs. upstream AGP/Gradle versions~~ — **RESOLVED**: Gradle 9.8.0 / AGP 9.5.1 / JDK 25 all compatible; NDK pinned to 28.2.13676358 | Done in M0, 2026-12-23 |
 | Q3 | ~~Min Android SDK version to keep~~ — **RESOLVED**: owner decision 2026-12-24 — target **Android 7 (minSdk 24) through latest** | Audio degrades gracefully below API 29 (M5A) |
 | Q4 | ~~AccessibilityService toggle acceptable?~~ — **RESOLVED/accepted**: owner enabled it and has been using full remote control since 2026-12-23 | Standard non-root mechanism (same as upstream); the grant persists across reboots — no need to re-enable each session |
-| Q5 | MediaProjection consent prompt on server start (Android 10+ limitation) | adb workaround excluded by R6, so worst case is one tap per start. Observation 2026-12-24: the grant survived a service restart and an APK reinstall on the test device |
+| Q5 | MediaProjection consent prompt on server start (Android 10+ limitation) | adb workaround excluded by R6, so worst case is one tap per start. Observation 2026-12-24: the grant survived a service restart and an APK reinstall on the test device. Observation 2026-12-25: an **update install** re-runs the consent dialog (chain restarts) — one tap per update, acceptable |
+| Q8 | Android 10+ Background-Activity-Start restriction blocks the permission chain when ACTION_START arrives while the app has no foreground window | adb-driven test flow only; real users launch the app in the foreground so dialogs appear. Host-side workaround: launch MainActivity first (`monkey -p com.androidonscreen.app -c LAUNCHER 1`, then ACTION_START) — verified 2026-12-25 on the A10. Future polish: notification-driven launch prompt for background starts |
 | Q6 | Plaintext HTTP on LAN (no TLS) | VNC payload itself is unencrypted upstream too; acceptable for trusted LAN? If not, revisit M5 TLS |
 | Q7 | ~~Browser-only Windows/Linux clients~~ — **RESOLVED**: owner reconfirmed browser-only (R2); no launcher app wanted | All client work (M5A/M5B) ships as served web assets |
 
@@ -469,6 +493,21 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   (Apple Mac), Linux, Chromebook, Android/iOS phones & tablets, and smart TVs with browsers
   (with an honest caveat about TV browser limitations). R2, architecture diagram, M4 test
   matrix, and walkthrough wording broadened to match.
+- **2026-12-25** — **Three-device test environment brought fully up (M3 progress).** Fresh
+  reinstall on Blackview BV5500Pro (A9), LG Stylo 6 (A10), LG X210 (A7); all permission chains
+  operated screen-by-screen (screencap + `input tap`); connect card (URL + QR + Copy) verified
+  on all three; Node suite 9/10 per device (T10 audio: expected-fail on A7/A9, follow-up on A10).
+  Diagnosed and worked around the Android 10 Background-Activity-Start block that silently
+  swallowed the A10's permission dialog when started from the background service (launch the
+  app first, then ACTION_START — see Q8). Fixed a real A7 crash found via dropbox: the audio WS
+  accept thread used `java.util.Base64` (API 26+) → `NoClassDefFoundError` killed the whole
+  process on Android 7; replaced with an inline RFC 4648 encoder (keeps `AosWsFrame` JVM-testable).
+  Added `AosApplication` file-backed crash reporter (`files/crash-log.txt` via run-as) because
+  the X210's logd is dead (logcat returns nothing — use `dumpsys dropbox --print data_app_crash`
+  there). Hardened `MainService`: `mChainInProgress` guard ignores redundant ACTION_START while a
+  permission chain is live (the A10 double-start teardown quirk); deduped the double mDNS PTR
+  lookup. mDNS `.local` item investigated and timeboxed (platform daemon owns 5353; graceful
+  IP-only degradation is the shipped behavior — see M5).
 - **2026-12-25** — **M2 complete — URL-first UX (R3).** Connect card (large selectable URL +
   Copy button + QR via zxing 3.5.3) tops the main screen while the server is active; IP changes
   and reconnects handled through the existing network callback path; status line tracks client
