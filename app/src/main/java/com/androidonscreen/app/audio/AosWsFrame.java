@@ -17,7 +17,6 @@ import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 
 public final class AosWsFrame {
 
@@ -29,6 +28,34 @@ public final class AosWsFrame {
     public static final int OP_PONG = 0xA;
 
     public static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+    private static final char[] B64 =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".toCharArray();
+
+    /**
+     * Minimal RFC 4648 base64 encoder. java.util.Base64 is API 26+ only and
+     * android.util.Base64 would break JVM unit tests, so we keep this class
+     * dependency-free with a hand-rolled encoder (only the accept token needs it).
+     */
+    private static String base64Encode(byte[] data) {
+        StringBuilder sb = new StringBuilder(((data.length + 2) / 3) * 4);
+        int i = 0;
+        for (; i + 3 <= data.length; i += 3) {
+            int n = ((data[i] & 0xFF) << 16) | ((data[i + 1] & 0xFF) << 8) | (data[i + 2] & 0xFF);
+            sb.append(B64[(n >>> 18) & 63]).append(B64[(n >>> 12) & 63])
+                    .append(B64[(n >>> 6) & 63]).append(B64[n & 63]);
+        }
+        int rem = data.length - i;
+        if (rem == 1) {
+            int n = (data[i] & 0xFF) << 16;
+            sb.append(B64[(n >>> 18) & 63]).append(B64[(n >>> 12) & 63]).append("==");
+        } else if (rem == 2) {
+            int n = ((data[i] & 0xFF) << 16) | ((data[i + 1] & 0xFF) << 8);
+            sb.append(B64[(n >>> 18) & 63]).append(B64[(n >>> 12) & 63])
+                    .append(B64[(n >>> 6) & 63]).append('=');
+        }
+        return sb.toString();
+    }
 
     /** Result of parsing one client frame from a buffer. */
     public static final class ParsedFrame {
@@ -53,7 +80,7 @@ public final class AosWsFrame {
         try {
             MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
             byte[] digest = sha1.digest((clientKey + GUID).getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(digest);
+            return base64Encode(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-1 must be available", e);
         }

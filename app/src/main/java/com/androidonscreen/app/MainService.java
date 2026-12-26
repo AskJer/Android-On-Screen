@@ -254,6 +254,15 @@ public class MainService extends Service {
     // service is stopping on OUR initiative, NOT by stopService()
     private boolean mIsStoppingByUs;
 
+    /**
+     * True from the moment an ACTION_START permission chain begins until the chain
+     * reaches a terminal stage (server-start attempt, ACTION_STOP, bad access key).
+     * Guards against redundant ACTION_START deliveries tearing down a live chain —
+     * observed on Android 10 test hardware where a double start destroyed the
+     * service while the second permission chain re-ran over it.
+     */
+    private volatile boolean mChainInProgress;
+
     private Defaults mDefaults;
 
     private static MainService instance;
@@ -294,11 +303,10 @@ public class MainService extends Service {
                 // Registration callbacks often leave the hostname unset on some Android
                 // versions. Fall back to resolving our own service: the SRV record's
                 // target carries the mDNS responder hostname (e.g. "Android_I02KKSET").
+                // tryResolveHostname() chains to tryReverseLookupHostname() (PTR of our
+                // bound IP) on failure/empty results, so calling it here too fired two
+                // concurrent PTR queries per start — deduped.
                 tryResolveHostname();
-                // Last resort: reverse-DNS our own bound IP. Android's mDNS responder
-                // answers PTR queries for its address (verified: 192.168.0.164 ->
-                // Android_I02KKSET.local), and netd's resolver consults it.
-                tryReverseLookupHostname();
             } else {
                 Log.i("AOS-mDNS", "http://" + host + ".local resolves on the LAN");
             }
@@ -363,7 +371,8 @@ public class MainService extends Service {
      */
     private void tryResolveHostname() {
         if (mRegisteredServiceInfo == null) {
-            Log.w("AOS-mDNS", "self-resolve skipped: no registered service info");
+            Log.w("AOS-mDNS", "self-resolve skipped: no registered service info; trying PTR reverse lookup");
+            tryReverseLookupHostname();
             return;
         }
         try {
@@ -704,6 +713,9 @@ public class MainService extends Service {
 
     /** M1 chokepoint: all VNC server starts go through here (see header comment). */
     private boolean vncStartServer(int width, int height, String listenInterface, int port, String desktopName, String password, String httpRootDir) {
+        // Any server-start attempt means the permission chain has reached its
+        // terminal stage — release the redundant-ACTION_START guard.
+        mChainInProgress = false;
         // 1. hard password gate
         if (password == null || password.isEmpty()) {
             Log.e(TAG_AUTH_GATE, "REFUSING to start server: no password set. The app requires a password for LAN connections.");
@@ -838,6 +850,7 @@ public class MainService extends Service {
         Log.d(TAG, "onDestroy");
 
         mIsStopping = true;
+        mChainInProgress = false;
 
         if(!mIsStoppingByUs && vncIsActive()) {
             // stopService() from OS or other component
@@ -945,6 +958,7 @@ public class MainService extends Service {
                 || accessKey.isEmpty()
                 || !accessKey.equals(PreferenceManager.getDefaultSharedPreferences(this).getString(Constants.PREFS_KEY_SETTINGS_ACCESS_KEY, mDefaults.getAccessKey()))) {
             Log.e(TAG, "Access key missing or incorrect");
+            mChainInProgress = false;
             if(!vncIsActive()) {
                 stopSelfByUs();
                 return START_NOT_STICKY;
@@ -1093,6 +1107,11 @@ public class MainService extends Service {
         if(ACTION_START.equals(intent.getAction())) {
             Log.d(TAG, "onStartCommand: start");
 
+            if (mChainInProgress) {
+                Log.w(TAG, "onStartCommand: redundant ACTION_START while permission chain in progress — ignoring");
+                return START_STICKY;
+            }
+
             if(vncIsActive()) {
                 Intent answer = new Intent(ACTION_START);
                 answer.putExtra(EXTRA_REQUEST_ID, intent.getStringExtra(EXTRA_REQUEST_ID));
@@ -1113,6 +1132,7 @@ public class MainService extends Service {
             InputService.scaling = PreferenceManager.getDefaultSharedPreferences(this).getFloat(Constants.PREFS_KEY_SERVER_LAST_SCALING, new Defaults(this).getScaling());
 
             // Step 1: check input/start-on-boot permission
+            mChainInProgress = true;
             InputRequestActivity.requestIfNeededAndPostResult(this,
                     !intent.getBooleanExtra(EXTRA_VIEW_ONLY, mDefaults.getViewOnly()),
                     Build.VERSION.SDK_INT >= 30 && PreferenceManager.getDefaultSharedPreferences(this).getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT,  new Defaults(this).getStartOnBoot()),
@@ -1122,6 +1142,7 @@ public class MainService extends Service {
 
         if(ACTION_STOP.equals(intent.getAction())) {
             Log.d(TAG, "onStartCommand: stop");
+            mChainInProgress = false;
             MainServicePersistData.clear(this);
             stopSelfByUs();
             Intent answer = new Intent(ACTION_STOP);
