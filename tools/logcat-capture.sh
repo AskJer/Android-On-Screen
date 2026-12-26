@@ -28,7 +28,7 @@ PROJ_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="$PROJ_DIR/logs"
 # Anchored to log TAG position in threadtime output ("... LEVEL TAG: msg") so
 # substring coincidences (e.g. TransparentMainActivity) don't leak in.
-FILTER="${LOGCAT_FILTER:-([[:space:]])(AOS-[A-Za-z0-9_.-]*|MainService|MediaProjectionService|MainActivity|InputService|MPRequestActivity|OnBootReceiver|libvncserver|VncServer|droidvnc-ng \(native\))[[:space:]]*:}"
+FILTER="${LOGCAT_FILTER:-([[:space:]])(AOS-[A-Za-z0-9_.-]*|MainService|MediaProjectionService|MainActivity|InputService|InputRequestActivity|MPRequestActivity|OnBootReceiver|libvncserver|VncServer|droidvnc-ng \(native\))[[:space:]]*:}"
 
 mkdir -p "$LOG_DIR"
 
