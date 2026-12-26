@@ -565,3 +565,8 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   back online and was updated too. Notes: Android 7's `am` has no `start-foreground-service`
   (use `am startservice`); A7's MP-consent dialog sits higher than expected — tap via
   `uiautomator dump` bounds, not scaled screenshot coords.
+  **Same day, hotfix (`2f5b762`, submodule local):** the redirect had the port arithmetic
+  inverted (`- 100`); VNC port = HTTP port **+ 100** (5800 → 5900). Owner caught it: port
+  5700 serves the libvncserver placeholder page with no password prompt, 5900 is the real
+  VNC/WS port. Rebuilt, reinstalled, all three devices re-verified (root redirect →
+  `port=5900`; suites at baseline: A10 10/10, A9 9/10, A7 effectively all-pass).
