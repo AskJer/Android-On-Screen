@@ -1144,7 +1144,9 @@ public class MainActivity extends AppCompatActivity {
                             Intent sendIntent = new Intent();
                             sendIntent.setAction(Intent.ACTION_SEND);
                             sendIntent.putExtra(Intent.EXTRA_TEXT,
-                                    "http://" + host + ":" + (MainService.getPort() - 100) + "/vnc.html?autoconnect=true&show_dot=true&host=" + host + "&port=" + MainService.getPort());
+                                    // bare root: index.vnc redirects to vnc.html with
+                                    // self-populated params (host/port derived in-page)
+                                    "http://" + host + ":" + (MainService.getPort() - 100) + "/");
                             sendIntent.setType("text/plain");
                             startActivity(Intent.createChooser(sendIntent, null));
                         }
@@ -1199,8 +1201,9 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         int port = MainService.getPort();
-        // same URL shape as the share-link span above (noVNC web UI on port-100)
-        String url = "http://" + host + ":" + (port - 100) + "/vnc.html?autoconnect=true&show_dot=true&host=" + host + "&port=" + port;
+        // bare root URL (same shape as the share-link span above): index.vnc
+        // at '/' redirects to vnc.html with self-populated params
+        String url = "http://" + host + ":" + (port - 100) + "/";
         mLastConnectUrl = url;
         Log.d(TAG_M2, "connect card URL: " + url);
         mConnectUrl.setText(url);
@@ -1214,7 +1217,7 @@ public class MainActivity extends AppCompatActivity {
         TextView mdnsLine = findViewById(R.id.connectUrlMdns);
         String mdnsHost = MainService.getMdnsHostname();
         if (mdnsHost != null) {
-            String mdnsUrl = "http://" + mdnsHost + ".local:" + (port - 100) + "/vnc.html?autoconnect=true&show_dot=true&host=" + mdnsHost + ".local&port=" + port;
+            String mdnsUrl = "http://" + mdnsHost + ".local:" + (port - 100) + "/";
             mdnsLine.setText(getString(R.string.m2_mdns_label) + " " + mdnsUrl);
             mdnsLine.setVisibility(View.VISIBLE);
             Log.d(TAG_M2, "connect card mDNS URL: " + mdnsUrl);

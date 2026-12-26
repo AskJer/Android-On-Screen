@@ -553,3 +553,15 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   applied to the settings-write path; keep the reboot as fallback. Per-device access keys
   differ: A10's is in its persisted start intent (`run-as … shared_prefs`), A9's is the one in
   the test-env notes — don't mix them up when re-sending ACTION_START extras.
+- **2026-12-26** — **Root landing page (bare share URLs).** `/` previously 404'd (libvncserver
+  httpd.c maps it to `/index.vnc`, which didn't exist). New `noVNC/index.vnc` (submodule
+  `2818d9c`, local only) drops any incoming GET params and `location.replace()`s to
+  `vnc.html?autoconnect=true&show_dot=true&host=<location.hostname>&port=<http-port − 100>` —
+  params self-populated from the serving location, so IPs and `.local` mDNS names both work.
+  MainActivity connect-card / QR / share-link / mDNS URLs are now the bare root
+  (`http://<host>:5800/`); the old long URLs keep working. Verified on all three devices
+  (root 200 text/html + redirect present; suite: A10 10/10, A9 9/10, A7 effectively all-pass —
+  one transient T8 ECONNRESET, in-suite retry passed; T10 expected-fail on A7/A9). A7 came
+  back online and was updated too. Notes: Android 7's `am` has no `start-foreground-service`
+  (use `am startservice`); A7's MP-consent dialog sits higher than expected — tap via
+  `uiautomator dump` bounds, not scaled screenshot coords.
