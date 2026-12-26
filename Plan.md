@@ -12,7 +12,7 @@ via a VNC-style onscreen interface, LAN-only.
 restored on disconnect). **Three-device test environment live 2026-12-25, re-verified
 2026-12-26** (Android 7 / 9 / 10): A10 10/10 (audio streaming confirmed), A7/A9 9/10
 (T10 audio expected-fail below API 29). A9 recovered same day after the update-install
-left its permission chain stuck (see changelog). Next up: M3 tab-title polish, M4
+left its permission chain stuck (see changelog). **M3 tab-title polish done 2026-12-26.** Next up: M4
 browser-matrix owner pass, M5 backlog.
 
 ---
@@ -252,7 +252,11 @@ and ship complete corresponding source.
       LG X210 A7 @ 192.168.0.188). Each serves its own URL (HTTP 200 + connect card confirmed
       by screencap on all three) and passes the Node suite (2026-12-26 re-run: A10 10/10,
       A7/A9 9/10).
-- [ ] Optional: per-device friendly name in browser tab title / noVNC page title
+- [x] Optional: per-device friendly name in browser tab title / noVNC page title —
+      done 2026-12-26: `<title>` in `vnc.html` and `PAGE_TITLE` in `ui.js` rebranded to
+      "Android-On-Screen"; on connect ui.js already prepends the desktop name (device model),
+      so tabs read e.g. "BV5500Pro - Android-On-Screen". No new URL param, no MainActivity
+      change. Submodule commit `59779c6` (local only, fork decision pending — see Q&A).
 
 ### M4 — Packaging & docs `[~]`
 - [x] Rebrand (name/icon), release signing setup (debug for now, release keys later) —
@@ -539,3 +543,13 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   re-run on all three devices: A10 **10/10** (audio WS streaming, 38400 B), A7 **9/10**,
   A9 **9/10** (T10 expected-fail below API 29). Tooling: `tools/logcat-capture.sh` prefilter
   extended to `InputRequestActivity` — its logs had been invisible during this diagnosis.
+- **2026-12-26** — **M3 tab title + new-build rollout.** Browser tab title rebranded (see M3
+  checkbox; submodule commit `59779c6`, local only — fork decision still pending). New APK
+  built and installed on A10 and A9; A7 was offline (USB detached, no route at 192.168.0.188)
+  and still serves the old build. Post-install verification: A10 10/10, A9 9/10; both serve
+  `<title>Android-On-Screen</title>` and the new `ui.js`. Notable finding: after a force-stop
+  to reset the stuck chain, the a11y **settings-UI toggle bound AMS this time without a
+  reboot** (`InputService: onServiceConnected` fired live) — the earlier "reboot required"
+  applied to the settings-write path; keep the reboot as fallback. Per-device access keys
+  differ: A10's is in its persisted start intent (`run-as … shared_prefs`), A9's is the one in
+  the test-env notes — don't mix them up when re-sending ACTION_START extras.
