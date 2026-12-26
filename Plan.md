@@ -9,8 +9,11 @@ via a VNC-style onscreen interface, LAN-only.
 
 **Status:** M0, M1 (security core), **M2 (URL-first UX)** and **M5A/M5B audio** all complete
 (audio owner-verified in a real browser: browser-only audio while connected, phone audio
-restored on disconnect). **Three-device test environment live 2026-12-25** (Android 7 / 9 / 10),
-each serving and passing the Node suite 9/10. Next up: finish M3/M4 + M5 backlog.
+restored on disconnect). **Three-device test environment live 2026-12-25, re-verified
+2026-12-26** (Android 7 / 9 / 10): A10 10/10 (audio streaming confirmed), A7/A9 9/10
+(T10 audio expected-fail below API 29). A9 recovered same day after the update-install
+left its permission chain stuck (see changelog). Next up: M3 tab-title polish, M4
+browser-matrix owner pass, M5 backlog.
 
 ---
 
@@ -247,7 +250,8 @@ and ship complete corresponding source.
 - [x] Verify two devices on one LAN with distinct URLs from one browser — **superseded by a
       three-device env** (Blackview BV5500Pro A9 @ 192.168.0.70, LG Stylo 6 A10 @ 192.168.0.64,
       LG X210 A7 @ 192.168.0.188). Each serves its own URL (HTTP 200 + connect card confirmed
-      by screencap on all three) and passes the Node suite 9/10 per device.
+      by screencap on all three) and passes the Node suite (2026-12-26 re-run: A10 10/10,
+      A7/A9 9/10).
 - [ ] Optional: per-device friendly name in browser tab title / noVNC page title
 
 ### M4 — Packaging & docs `[~]`
@@ -261,10 +265,10 @@ and ship complete corresponding source.
       committed (c7d61cf)
 - [~] Test matrix pass: Android 7+ representative devices; Chrome/Edge/Firefox (Windows),
       Chrome/Firefox (Linux), Safari (macOS/iOS), Chrome (Android), TV browser (best-effort)
-      — Android side verified 2026-12-25 on A7 (LG X210), A9 (Blackview BV5500Pro) and A10
-      (LG Stylo 6): each serves and passes the Node suite 9/10 (T10 audio expected-fail below
-      API 29; on A10 pending the AudioRecord state=0 follow-up). Browser matrix still needs
-      an owner pass.
+      — Android side verified 2026-12-25 and re-verified 2026-12-26 on A7 (LG X210), A9
+      (Blackview BV5500Pro) and A10 (LG Stylo 6): A10 10/10 (the AudioRecord state=0
+      follow-up is closed by the RECORD_AUDIO fix d4897e8), A7/A9 9/10 (T10 audio
+      expected-fail below API 29). Browser matrix still needs an owner pass.
 
 ### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
@@ -516,3 +520,22 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   over the existing ACTION_GET_CLIENTS broadcast (`EXTRA_EVENTS`). 7 new JVM unit tests
   (AosEventLog round-trip/ring-cap/garbage-tolerance) + 3 QR-encoding tests, all green;
   on-device verified via screencap (card, QR, status, log entries); full Node suite still 10/10.
+- **2026-12-26** — **Plan.md catch-up for the post-12-25 audio commits.** Two commits landed
+  after the last document refresh and are now reflected above: `8543dc2` (retry
+  playback-capture when a WS client joins; per-format fallback chain 48k/44.1k × stereo/mono
+  with per-attempt diagnostics) and `d4897e8` (declare + request RECORD_AUDIO — hard
+  prerequisite of AudioPlaybackCapture; without it AudioFlinger denies the loopback record
+  track, app-op 27, and A10 audio never starts). The A10 "AudioRecord state=0" follow-up from
+  the 12-25 run is closed by d4897e8 (M4 note updated).
+- **2026-12-26** — **A9 test device recovered; three-device suite re-verified.** The A9
+  (Blackview BV5500Pro) had been left with a stuck permission chain since the 12-25 update
+  install: the `mChainInProgress` guard ignored every subsequent ACTION_START and the
+  accessibility service had been un-bound by the update. Recovery: force-stop to reset the
+  guard, then re-run the chain screen-by-screen. The a11y step needed the system-settings UI
+  toggle OFF→ON **plus a device reboot** — on this ROM neither a settings write nor the UI
+  toggle re-triggers the AMS bind mid-session, but boot binds the persisted
+  `enabled_accessibility_services` value; afterwards `postResult: a11y enabled` and the chain
+  completed (storage + MediaProjection consent taps). Ports 5900/5800 live again. Node suite
+  re-run on all three devices: A10 **10/10** (audio WS streaming, 38400 B), A7 **9/10**,
+  A9 **9/10** (T10 expected-fail below API 29). Tooling: `tools/logcat-capture.sh` prefilter
+  extended to `InputRequestActivity` — its logs had been invisible during this diagnosis.
