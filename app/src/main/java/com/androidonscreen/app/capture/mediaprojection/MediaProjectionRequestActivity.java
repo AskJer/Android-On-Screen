@@ -23,6 +23,7 @@
 package com.androidonscreen.app.capture.mediaprojection;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.preference.PreferenceManager;
 
@@ -46,6 +47,8 @@ import java.util.Random;
 public class MediaProjectionRequestActivity extends AppCompatActivity {
 
     private static final String TAG = "MPRequestActivity";
+    /** Runtime request code for the RECORD_AUDIO permission (AudioPlaybackCapture prerequisite). */
+    private static final int REQ_RECORD_AUDIO = 4242;
     public static final String EXTRA_UPGRADING_FROM_NO_OR_FALLBACK_SCREEN_CAPTURE = "upgrading_from_no_or_fallback_screen_capture";
     public static final String EXTRA_OMIT_FALLBACK_SCREEN_CAPTURE_DIALOG = "omit_fallback_screen_capture_dialog";
     private boolean mIsUpgradingFromNoOrFallbackScreenCapture;
@@ -69,6 +72,23 @@ public class MediaProjectionRequestActivity extends AppCompatActivity {
     private void handleIntent(Intent intent) {
         // we need this info for our answer to MainService later
         mIsUpgradingFromNoOrFallbackScreenCapture = intent.getBooleanExtra(EXTRA_UPGRADING_FROM_NO_OR_FALLBACK_SCREEN_CAPTURE, false);
+
+        /*
+          AudioPlaybackCapture (Android 10+) requires the RECORD_AUDIO runtime
+          permission; without it AudioFlinger denies the loopback record track
+          and the audio channel stays down. Ask for it up front, before the
+          projection consent, so the user sees one coherent permission flow.
+          If denied we still proceed: audio degrades gracefully to "unsupported"
+          exactly as on pre-Android-10 devices.
+        */
+        if (Build.VERSION.SDK_INT >= 29
+                && ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+                   != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Log.i(TAG, "RECORD_AUDIO not granted; requesting before projection consent");
+            ActivityCompat.requestPermissions(this,
+                    new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+            return; // continue from onRequestPermissionsResult()
+        }
 
         MediaProjectionManager mMediaProjectionManager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
 
@@ -113,6 +133,19 @@ public class MediaProjectionRequestActivity extends AppCompatActivity {
                     .setNegativeButton(getString(R.string.no), (dialog, which) -> finish())
                     .create();
             mDialog.show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_RECORD_AUDIO) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            Log.i(TAG, "RECORD_AUDIO runtime result: " + (granted ? "GRANTED" : "DENIED"
+                    + " (audio capture will stay unavailable)"));
+            // proceed with the projection consent either way
+            handleIntent(getIntent());
         }
     }
 
