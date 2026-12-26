@@ -163,10 +163,42 @@ public class AosAudio {
 
     /* ---- M5B: silence-the-phone policy ---- */
 
+    /** Throttle for capture retries triggered by client connections. */
+    private long mLastCaptureRetryMs;
+    private static final long CAPTURE_RETRY_INTERVAL_MS = 10_000;
+
     private void onClientJoined() {
+        retryCaptureIfPossible();
         updateMutePolicy();
         // always tell every player the current phone-mute state so buttons sync
         broadcastMuteState();
+    }
+
+    /**
+     * If capture is inactive but a MediaProjection exists, try to start it again.
+     * Recovers from transient failures (e.g. capturer start raced the projection
+     * setup) without requiring a full service restart. Throttled to one attempt
+     * per CAPTURE_RETRY_INTERVAL_MS.
+     */
+    private synchronized void retryCaptureIfPossible() {
+        if (mCapturer != null || mWsServer == null) return;
+        long now = System.currentTimeMillis();
+        if (now - mLastCaptureRetryMs < CAPTURE_RETRY_INTERVAL_MS) return;
+        mLastCaptureRetryMs = now;
+        MediaProjection mp = MediaProjectionService.getMediaProjection();
+        if (mp == null) {
+            Log.i(TAG, "retryCapture: client joined but no MediaProjection yet");
+            return;
+        }
+        Log.i(TAG, "retryCapture: client joined, retrying capturer start");
+        if (startCapturer(mp)) {
+            mWsServer.setHelloJson(mCapturer.infoJson("hello"));
+            mWsServer.broadcastText(mCapturer.infoJson("update"));
+            Log.i(TAG, "retryCapture: capture started, clients notified");
+            updateMutePolicy();
+        } else {
+            Log.w(TAG, "retryCapture: capturer start failed again");
+        }
     }
 
     private void onClientGone() {

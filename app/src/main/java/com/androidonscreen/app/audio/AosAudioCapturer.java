@@ -58,6 +58,48 @@ public class AosAudioCapturer {
                 type, BITS, mActualChannels, mActualSampleRate);
     }
 
+    /** One construction attempt: build + validate. null on failure. */
+    private AudioRecord tryBuild(AudioPlaybackCaptureConfiguration cfg,
+                                 int sampleRate, int channelMask, String label) {
+        AudioFormat fmt = new AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate)
+                .setChannelMask(channelMask)
+                .build();
+
+        int minBuf = AudioRecord.getMinBufferSize(sampleRate, channelMask,
+                AudioFormat.ENCODING_PCM_16BIT);
+        Log.d(TAG, "tryBuild[" + label + "]: " + sampleRate + "Hz "
+                + (channelMask == AudioFormat.CHANNEL_IN_MONO ? "mono" : "stereo")
+                + " minBuf=" + minBuf);
+        if (minBuf <= 0) {
+            Log.e(TAG, "tryBuild[" + label + "]: getMinBufferSize returned " + minBuf);
+            return null;
+        }
+
+        AudioRecord record;
+        try {
+            record = new AudioRecord.Builder()
+                    .setAudioPlaybackCaptureConfig(cfg)
+                    .setAudioFormat(fmt)
+                    .setBufferSizeInBytes(minBuf * 4)
+                    .build();
+        } catch (Throwable t) {
+            Log.e(TAG, "tryBuild[" + label + "]: AudioRecord.Builder threw", t);
+            return null;
+        }
+
+        if (record.getState() != AudioRecord.STATE_INITIALIZED) {
+            Log.e(TAG, "tryBuild[" + label + "]: AudioRecord not initialized (state="
+                    + record.getState() + ")");
+            record.release();
+            return null;
+        }
+        Log.i(TAG, "tryBuild[" + label + "]: OK — " + record.getSampleRate() + "Hz "
+                + record.getChannelCount() + "ch routedDevice=" + record.getRoutedDevice());
+        return record;
+    }
+
     /**
      * Build the AudioRecord and start the read loop.
      * @return true if recording started
@@ -73,34 +115,39 @@ public class AosAudioCapturer {
                             .addMatchingUsage(AudioAttributes.USAGE_GAME)
                             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
                             .build();
+            Log.i(TAG, "capturer: starting playback capture, projection=" + mProjection
+                    + " sdk=" + Build.VERSION.SDK_INT);
 
-            AudioFormat fmt = new AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
-                    .build();
-
-            int minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE,
-                    AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-            if (minBuf <= 0) {
-                Log.e(TAG, "capturer: getMinBufferSize returned " + minBuf);
+            // Preferred: 48 kHz stereo. Some devices (notably certain Android 10
+            // builds) fail to initialize the loopback record at that format, so we
+            // fall back through progressively simpler configurations and log each.
+            AudioRecord record = tryBuild(cfg, SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, "48k-stereo");
+            if (record == null) {
+                record = tryBuild(cfg, 44100, AudioFormat.CHANNEL_IN_STEREO, "44.1k-stereo");
+            }
+            if (record == null) {
+                record = tryBuild(cfg, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, "48k-mono");
+            }
+            if (record == null) {
+                record = tryBuild(cfg, 44100, AudioFormat.CHANNEL_IN_MONO, "44.1k-mono");
+            }
+            if (record == null) {
+                Log.e(TAG, "capturer: ALL playback-capture format attempts failed "
+                        + "(device may not support AudioPlaybackCapture)");
                 return false;
             }
-
-            AudioRecord record = new AudioRecord.Builder()
-                    .setAudioPlaybackCaptureConfig(cfg)
-                    .setAudioFormat(fmt)
-                    .setBufferSizeInBytes(minBuf * 4)
-                    .build();
-
-            if (record.getState() != AudioRecord.STATE_INITIALIZED) {
-                Log.e(TAG, "capturer: AudioRecord not initialized (state=" + record.getState() + ")");
-                record.release();
-                return false;
-            }
+            final AudioRecord rec = record; // effectively-final handle for the read lambda
 
             mActualSampleRate = record.getSampleRate();
             mActualChannels = record.getChannelCount();
+            int minBuf = AudioRecord.getMinBufferSize(mActualSampleRate,
+                    mActualChannels == 1 ? AudioFormat.CHANNEL_IN_MONO : AudioFormat.CHANNEL_IN_STEREO,
+                    AudioFormat.ENCODING_PCM_16BIT);
+            if (minBuf <= 0) {
+                Log.w(TAG, "capturer: getMinBufferSize(" + mActualSampleRate + ") returned "
+                        + minBuf + ", using fixed chunk size");
+                minBuf = 0;
+            }
 
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
@@ -119,7 +166,7 @@ public class AosAudioCapturer {
             mReadThread = new Thread(() -> {
                 long frames = 0;
                 while (mRunning) {
-                    int read = record.read(buf, 0, buf.length);
+                    int read = rec.read(buf, 0, buf.length);
                     if (read > 0) {
                         consumer.consume(buf, read);
                         frames += read;
