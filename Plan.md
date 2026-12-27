@@ -570,3 +570,17 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   5700 serves the libvncserver placeholder page with no password prompt, 5900 is the real
   VNC/WS port. Rebuilt, reinstalled, all three devices re-verified (root redirect →
   `port=5900`; suites at baseline: A10 10/10, A9 9/10, A7 effectively all-pass).
+ - **2026-12-26** — **4-mode audio output selector (owner request).** Replaced the single
+   M5B phone-mute button in `noVNC/app/aos-audio.js` with a 4-segment control
+   (**mute / phone / both / client**) bottom-right above the status badge. It composes the
+   two existing switches: the phone half drives the device's session mute override
+   (`{cmd:"mute",on}` over the audio WS, authoritative `{"type":"mute"}` broadcast back),
+   the browser half gates a new master `GainNode` (instant cut, no resync needed) and stops
+   queuing PCM while silent. Nothing is selected until the device reports its real state
+   (then the matching segment lights up); a click persists per host in localStorage
+   (`aos-audio-mode-<host>`) and is restored + re-sent on reload. No server-side changes
+   needed. New headless smoke test `tools/test-client/audio-ui-test.js` (shimmed DOM/WS/
+   Web Audio; 22 checks: inference, cmd payloads, gain gating, persistence, reload flush)
+   — all pass. Verified on-device: all three rebuilt + chains re-run, served JS confirmed
+   on all three, A10 suite 10/10 (T10 audio PASS). Owner browser pass still pending for
+   the actual clicks.
