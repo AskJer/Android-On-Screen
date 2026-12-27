@@ -400,6 +400,33 @@ public class AosAudioWebSocketServer {
     }
 
     /**
+     * Pure locked broadcast helper (package-private so JVM tests can exercise
+     * multi-client dead-socket reaping without Android Log): writes {@code frame}
+     * to every client, removes failed sockets via {@link Iterator#remove()} (never
+     * {@code clients.remove()}, which throws ConcurrentModificationException), and
+     * returns the list of sockets this call removed. Callers MUST hold the lock
+     * guarding {@code clients}.
+     */
+    static List<Socket> broadcastToClientsLocked(List<Socket> clients, byte[] frame) {
+        List<Socket> dead = null;
+        Iterator<Socket> it = clients.iterator();
+        while (it.hasNext()) {
+            Socket s = it.next();
+            try {
+                OutputStream out = s.getOutputStream();
+                out.write(frame);
+                out.flush();
+            } catch (IOException e) {
+                it.remove();
+                closeQuietly(s);
+                if (dead == null) dead = new ArrayList<>();
+                dead.add(s);
+            }
+        }
+        return dead;
+    }
+
+    /**
      * Broadcast one encoded frame to all connected clients, reaping dead sockets.
      * Removal happens under the lock via the iterator (no ConcurrentModification
      * Exception); the gone notifications fire AFTER the lock is released, once per
@@ -407,29 +434,14 @@ public class AosAudioWebSocketServer {
      */
     private void broadcastFrame(byte[] frame, String what) {
         if (!mRunning) return;
-        List<Socket> dead = null;
+        List<Socket> dead;
         synchronized (mClients) {
-            Iterator<Socket> it = mClients.iterator();
-            while (it.hasNext()) {
-                Socket s = it.next();
-                try {
-                    OutputStream out = s.getOutputStream();
-                    out.write(frame);
-                    out.flush();
-                } catch (IOException e) {
-                    // dead client: drop it here; its reader thread will exit too
-                    Log.d(TAG, "WS " + what + " broadcast to " + safePeer(s) + " failed: " + e);
-                    if (removeClientLocked(s)) {
-                        if (dead == null) dead = new ArrayList<>();
-                        dead.add(s);
-                    }
-                }
-            }
+            dead = broadcastToClientsLocked(mClients, frame);
         }
-        if (dead != null && mClientGoneListener != null) {
+        if (dead != null) {
             for (Socket s : dead) {
                 Log.i(TAG, "WS client reaped during " + what + " broadcast: " + safePeer(s));
-                mClientGoneListener.onClientGone();
+                if (mClientGoneListener != null) mClientGoneListener.onClientGone();
             }
         }
     }

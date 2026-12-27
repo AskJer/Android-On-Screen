@@ -128,12 +128,12 @@
         return out;
     }
 
-    /* ---- status badge ---- */
+    /* ---- status badge (hidden until device confirms supported audio) ---- */
     var badge = document.createElement("div");
     badge.id = "aos-audio-badge";
     badge.style.cssText = "position:fixed;bottom:8px;right:8px;z-index:9999;" +
         "background:rgba(0,0,0,.65);color:#eee;font:12px monospace;" +
-        "padding:4px 8px;border-radius:4px;pointer-events:none;";
+        "padding:4px 8px;border-radius:4px;pointer-events:none;display:none;";
     function setBadge(text, color) {
         badge.textContent = "audio: " + text;
         badge.style.color = color || "#eee";
@@ -143,9 +143,8 @@
         if (!badge.parentNode) document.body.appendChild(badge);
     }
     ensureBadge();
-    setBadge("waiting for VNC session", "#888");
 
-    /* ---- audio output selector (M5B+) ---- */
+    /* ---- audio output selector (M5B+; hidden until audio is supported) ---- */
     var MODES = ["mute", "phone", "both", "client"];
     var MODE_HINTS = {
         mute: "silence both the phone and the browser",
@@ -154,17 +153,30 @@
         client: "silence the phone, play in the browser"
     };
     var STORE_KEY = "aos-audio-mode-" + host;
+    var savedMode = null;
+    try {
+        var rawSaved = localStorage.getItem(STORE_KEY);
+        if (rawSaved && MODES.indexOf(rawSaved) >= 0) savedMode = rawSaved;
+    } catch (e) { /* private mode */ }
     var mode = null;           // null = not chosen yet (inferred from device state)
     var clientAudible = true;  // browser playback gate (master gain)
-    var pendingMuteCmd = null; // device-mute command to flush once authenticated
+    var pendingMuteCmd = null; // device-mute command to flush once supported
     var phoneMuted = null;     // null = unknown until the device tells us
+    var audioSupported = false;    // true only while device reports supported:true
+    var everSupported = false;     // true once supported:true was seen in this VNC session
+    var audioUnavailable = false;  // true when device reports supported:false (API < 29 etc.)
     var segBtns = {};
 
     var ctrl = document.createElement("div");
     ctrl.id = "aos-audio-ctrl";
     ctrl.style.cssText = "position:fixed;bottom:40px;right:8px;z-index:9999;" +
         "background:rgba(0,0,0,.65);border:1px solid #444;border-radius:6px;" +
-        "padding:4px 6px;font:12px monospace;color:#bbb;user-select:none;";
+        "padding:4px 6px;font:12px monospace;color:#bbb;user-select:none;display:none;";
+    function setAudioUiVisible(visible) {
+        var disp = visible ? "" : "none";
+        badge.style.display = disp;
+        ctrl.style.display = disp;
+    }
     var capRow = document.createElement("div");
     capRow.style.cssText = "display:flex;justify-content:space-between;gap:12px;padding:0 2px 3px;";
     var capLeft = document.createElement("span");
@@ -207,18 +219,17 @@
         if (gainNode) gainNode.gain.value = clientAudible ? 1 : 0;
     }
     function sendMuteCmd(on) {
+        if (!audioSupported) return; // never touch device audio when unsupported
         if (ws && ws.readyState === 1 && authenticated) {
             log("sending mute cmd", { cmd: "mute", on: on });
             ws.send(JSON.stringify({ cmd: "mute", on: on }));
         } else {
-            pendingMuteCmd = on; // flushed after auth (first post-auth text
-                                 // frame); the device also broadcasts its
-                                 // state to everyone on join
+            pendingMuteCmd = on;
         }
     }
     /*
      * Apply an output mode.
-     *   sendCmd — queue/send the device-mute half now (or on WS open)
+     *   sendCmd — queue/send the device-mute half now (only when audio is supported)
      *   persist — remember the choice in localStorage
      * User clicks: (m, true, true). Restoring a saved choice: (m, true, false)
      * — the command still needs sending, storage is untouched. Inference from
@@ -229,24 +240,20 @@
         mode = m;
         clientAudible = (m === "both" || m === "client");
         if (persist) {
+            savedMode = m;
             try { localStorage.setItem(STORE_KEY, m); } catch (e) { /* private mode */ }
         }
         if (!clientAudible) chunks = []; // drop queued audio immediately
         applyGain();
         renderCtrl();
         var devMute = (m === "mute" || m === "client");
-        if (sendCmd) sendMuteCmd(devMute);
+        if (sendCmd && audioSupported) sendMuteCmd(devMute);
         log("mode ->", m, "(phone " + (devMute ? "muted" : "live") +
             ", browser " + (clientAudible ? "on" : "off") + ")");
     }
     ensureCtrl();
     renderCtrl();
-    var savedMode = null;
-    try { savedMode = localStorage.getItem(STORE_KEY); } catch (e) { /* private mode */ }
-    if (savedMode && MODES.indexOf(savedMode) >= 0) {
-        log("restoring saved output mode:", savedMode);
-        applyMode(savedMode, true, false);
-    }
+    setAudioUiVisible(false);
 
     /* ---- audio pipeline state ---- */
     var ctx = null;            // AudioContext
@@ -277,11 +284,29 @@
     function onFormat(info) {
         log("format frame:", JSON.stringify(info));
         if (!info.supported) {
+            audioSupported = false;
             format = null;
             chunks = [];
-            setBadge("muted (device not capturing)", "#f88");
+            pendingMuteCmd = null;
+            setAudioUiVisible(false);
+            if (info.type === "hello") {
+                // Device does not support web audio (e.g. Android 7-9): hide all
+                // audio controls, leave the phone's audio untouched, and close
+                // the side channel cleanly without retrying.
+                log("device reports audio unsupported — hiding audio UI and detaching");
+                audioUnavailable = true;
+                detachSocket();
+            }
             return;
         }
+        audioSupported = true;
+        everSupported = true;
+        setAudioUiVisible(true);
+        if (mode === null && savedMode) {
+            log("restoring saved output mode:", savedMode);
+            applyMode(savedMode, true, false);
+        }
+        flushPendingMuteCmd();
         format = {
             sampleRate: info.sampleRate || 48000,
             channels: info.channels || 2,
@@ -317,6 +342,10 @@
             document.addEventListener("touchstart", resume);
             if (ctx.state === "running") setBadge("on", "#8f8");
             else { gesturePending = true; setBadge("click page to enable", "#fc4"); }
+        } else if (ctx.state === "running") {
+            setBadge("on", "#8f8");
+        } else {
+            setBadge("click page to enable", "#fc4");
         }
         nextStart = 0; // re-anchor scheduling on format change
         chunks = [];
@@ -406,10 +435,13 @@
         }
         wantAudio = true;
         authFailed = false;
+        audioSupported = false;
+        everSupported = false;
+        audioUnavailable = false;
+        setAudioUiVisible(false);
         stopReconnect();
         if (!vncPassword) {
             warn("aos:vnc-connected carried no password — cannot authenticate audio, staying detached");
-            setBadge("audio: no password", "#f88");
             return;
         }
         if (ws && ws.readyState === 1) return; // already attached and up
@@ -420,13 +452,21 @@
     function onVncDisconnected() {
         wantAudio = false;
         vncPassword = null; // never keep the password beyond the session
+        audioSupported = false;
+        everSupported = false;
+        audioUnavailable = false;
+        pendingMuteCmd = null;
+        mode = null;
+        phoneMuted = null;
+        clientAudible = true;
+        applyGain();
         detachSocket();
-        setBadge("audio detached (no VNC session)", "#888");
+        setAudioUiVisible(false);
         log("VNC disconnected — audio detached");
     }
 
     function flushPendingMuteCmd() {
-        if (pendingMuteCmd === null) return;
+        if (!audioSupported || pendingMuteCmd === null) return;
         var on = pendingMuteCmd;
         pendingMuteCmd = null;
         log("flushing pending mute cmd (post-auth):", on);
@@ -481,19 +521,20 @@
                 }
                 if (msg.type === "auth_failed") {
                     // wrong password (or server mismatch): retrying with the
-                    // same VNC password cannot help — stop and surface it
+                    // same VNC password cannot help — stop and keep audio off
                     authFailed = true;
+                    setAudioUiVisible(false);
                     warn("device rejected our auth digest — audio stays off");
-                    setBadge("audio auth failed", "#f88");
                     return;
                 }
                 if (!authenticated) {
                     // first text frame after the auth answer: we're in (hello)
                     authenticated = true;
-                    flushPendingMuteCmd();
                 }
                 if (msg.type === "mute") {
-                    // device reports the actual phone-mute state (authoritative)
+                    // device reports the actual phone-mute state (authoritative);
+                    // ignore if audio is not supported on this device.
+                    if (!audioSupported) return;
                     phoneMuted = !!msg.on;
                     if (mode === null) {
                         // nothing chosen/saved yet: light up the segment that
@@ -516,9 +557,11 @@
         ws.onclose = function (ev) {
             log("WS closed", ev.code, ev.reason);
             chunks = [];
-            if (!wantAudio) return; // detached on purpose (VNC session gone)
-            if (authFailed) {
-                setBadge("audio auth failed — reload after fixing password", "#f88");
+            if (!wantAudio || audioUnavailable || authFailed) return;
+            if (!everSupported) {
+                // Audio WS closed/refused before ever confirming supported:true
+                // (e.g. audio disabled in settings) — keep UI hidden, don't nag.
+                setAudioUiVisible(false);
                 return;
             }
             setBadge("disconnected — retry in 5 s", "#f88");

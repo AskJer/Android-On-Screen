@@ -243,6 +243,11 @@ public class AosAudio {
 
     private void onClientJoined() {
         retryCaptureIfPossible();
+        if (!AosAudioCapturer.isSupported()) {
+            // Below API 29: audio capture is unavailable; leave the phone's audio
+            // completely untouched and do not emit mute-state broadcasts.
+            return;
+        }
         updateMutePolicy();
         // always tell every player the current phone-mute state so buttons sync
         broadcastMuteState();
@@ -281,6 +286,10 @@ public class AosAudio {
 
     /** Browser command: {"cmd":"mute","on":true|false} — per-session override. */
     private void onClientCommand(String text) {
+        if (!AosAudioCapturer.isSupported() || mCapturer == null) {
+            Log.d(TAG, "onClientCommand: ignoring command while audio capture is unavailable: " + text);
+            return;
+        }
         try {
             JSONObject o = new JSONObject(text);
             if ("mute".equals(o.optString("cmd")) && o.has("on")) {
