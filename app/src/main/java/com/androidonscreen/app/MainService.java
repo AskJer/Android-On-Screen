@@ -775,7 +775,7 @@ public class MainService extends Service {
         // Android / failed bind.
         if (ok) {
             try {
-                AosAudio.getInstance().startIfEnabled(this, port, getWifiV4Address(), mLastLanCidrs);
+                AosAudio.getInstance().startIfEnabled(this, port, getWifiV4Address(), mLastLanCidrs, password);
             } catch (Exception e) {
                 Log.e("AOS-Audio", "startIfEnabled threw (audio disabled, VNC unaffected): " + e, e);
             }

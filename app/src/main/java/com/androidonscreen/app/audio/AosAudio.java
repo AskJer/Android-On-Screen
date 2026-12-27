@@ -65,6 +65,8 @@ public class AosAudio {
     private String mBindAddress;
     /** LanGuard CIDR table the WS server enforces (null = fail-closed deny-all). */
     private List<String> mPeerCidrs;
+    /** VNC password the audio WS auth challenge is verified against. */
+    private String mPassword;
 
     /* ---- M5B: silence-the-phone-while-streaming policy ---- */
     private Context mAppContext;
@@ -81,8 +83,11 @@ public class AosAudio {
      * @param bindAddress the device's WiFi IPv4 address — the WS server binds to
      *                    it (never a wildcard); null/empty means refuse to start
      * @param lanCidrs    the LanGuard peer-filter table (null = fail-closed deny-all)
+     * @param password    the VNC password; the audio WS auth challenge is verified
+     *                    against it (SHA-256 nonce challenge, see AosWsAuth)
      */
-    public synchronized void startIfEnabled(Context context, int vncPort, String bindAddress, List<String> lanCidrs) {
+    public synchronized void startIfEnabled(Context context, int vncPort, String bindAddress,
+                                            List<String> lanCidrs, String password) {
         if (mWsServer != null && mWsServer.isRunning()) {
             Log.i(TAG, "startIfEnabled: already running on port " + mWsPort + ", ignoring");
             return;
@@ -109,6 +114,7 @@ public class AosAudio {
         mWsPort = vncPort + 1;
         mBindAddress = bindAddress;
         mPeerCidrs = lanCidrs;
+        mPassword = password;
         Log.i(TAG, "startIfEnabled: vncPort=" + vncPort + " -> wsPort=" + mWsPort
                 + " bind=" + bindAddress + " sdk=" + Build.VERSION.SDK_INT);
 
@@ -147,6 +153,7 @@ public class AosAudio {
      */
     private AosAudioWebSocketServer newWsServer(String hello) {
         AosAudioWebSocketServer server = new AosAudioWebSocketServer(hello);
+        server.setPassword(mPassword);
         // M5B: mute policy follows client connections; browser may also command it per session
         server.setClientJoinedListener(this::onClientJoined);
         server.setClientGoneListener(this::onClientGone);
@@ -350,6 +357,7 @@ public class AosAudio {
         mVncPort = -1;
         mBindAddress = null;
         mPeerCidrs = null;
+        mPassword = null;
     }
 
     private boolean startCapturer(MediaProjection mp) {

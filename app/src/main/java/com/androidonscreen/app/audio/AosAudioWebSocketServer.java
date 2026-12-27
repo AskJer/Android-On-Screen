@@ -13,6 +13,12 @@
  * fail-closed to every accepted peer — a peer not on the LAN is closed
  * immediately and reported to the on-device event log.
  *
+ * Authenticated (M4 hardening): after the upgrade the server issues a random
+ * nonce challenge; the client must answer with SHA-256(nonce + ':' + password)
+ * (the VNC password) before it receives the hello, joins the broadcast group
+ * or has any command dispatched. Failure/timeout => {"type":"auth_failed"}
+ * and hang up, touching no state. See AosWsAuth.
+ *
  * Deliberately minimal: no extensions (permessage-deflate etc.), no TLS (LAN-only,
  * plaintext is the documented tradeoff — see Plan.md Q6), one accept thread +
  * one reader thread per connection; broadcast synchronized on the client list.
@@ -24,6 +30,8 @@ import android.util.Log;
 import com.androidonscreen.app.LanGuard;
 import com.androidonscreen.app.MainService;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,6 +39,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +50,8 @@ public class AosAudioWebSocketServer {
     private static final String TAG_LAN = "AOS-LanGuard";
     private static final int MAX_HANDSHAKE_BYTES = 16 * 1024;
     private static final int MAX_FRAME_BYTES = 1024 * 1024; // clients must not send us bulk data
+    /** How long a client may take to answer the auth challenge. */
+    private static final int AUTH_TIMEOUT_MS = 10_000;
 
     private ServerSocket mServerSocket;
     private Thread mAcceptThread;
@@ -51,6 +62,9 @@ public class AosAudioWebSocketServer {
      * null = fail-closed: deny every peer until the facade pushes a table.
      */
     private volatile List<String> mPeerCidrs;
+
+    /** VNC password the audio channel authenticates against (set before start()). */
+    private volatile String mPassword;
 
     private final List<Socket> mClients = new ArrayList<>();
 
@@ -109,6 +123,11 @@ public class AosAudioWebSocketServer {
      */
     public void setPeerCidrs(List<String> cidrs) {
         mPeerCidrs = cidrs;
+    }
+
+    /** Set the password the auth challenge is verified against. */
+    public void setPassword(String password) {
+        mPassword = password;
     }
 
     /**
@@ -222,8 +241,9 @@ public class AosAudioWebSocketServer {
                     // (request line is just "GET / HTTP/1.1") — T10 caught this.
                     upgradeHeader = "websocket".equalsIgnoreCase(headerLine.substring(8).trim());
                 }
-                // All other headers intentionally ignored: LAN-only deployment, and the
-                // VNC password already gates the main channel. Audio is one-way playback.
+                // All other headers intentionally ignored: the channel authenticates
+                // the client itself (challenge/response, see below) right after the
+                // upgrade, so no header carries security-relevant state.
             }
             if (wsKey == null || !upgradeHeader) {
                 Log.w(TAG, "WS handshake from " + peer + ": not a WebSocket upgrade request");
@@ -241,23 +261,96 @@ public class AosAudioWebSocketServer {
             out.write(response.getBytes(StandardCharsets.US_ASCII));
             out.flush();
 
+            // --- M4 auth: challenge/response before anything is revealed -----------
+            // An unauthenticated peer gets NOTHING: no hello (format details), no
+            // PCM, no broadcast-group join, no command dispatch, no mute-policy
+            // touch. 10 s to answer the nonce, then fail closed.
+            String password = mPassword;
+            if (password == null || password.isEmpty()) {
+                // Misconfiguration — MainService's hard password gate makes this
+                // unreachable in practice; fail closed anyway.
+                Log.e(TAG, "WS auth: no password configured, refusing " + peer);
+                return;
+            }
+            String nonce = AosWsAuth.newNonce();
+            sendFrame(out, AosWsFrame.OP_TEXT,
+                    ("{\"type\":\"auth_required\",\"nonce\":\"" + nonce + "\"}").getBytes(StandardCharsets.UTF_8));
+
+            // Time-boxed read window for the challenge answer only; once
+            // authenticated, idle is normal again (see setSoTimeout(0) below).
+            s.setSoTimeout(AUTH_TIMEOUT_MS);
+            boolean authenticated = false;
+            String failReason = "server stop";
+            while (mRunning) {
+                AosWsFrame.ParsedFrame f;
+                try {
+                    f = frameReader.read(in);
+                } catch (SocketTimeoutException e) {
+                    failReason = "challenge timeout (" + AUTH_TIMEOUT_MS / 1000 + " s)";
+                    break;
+                }
+                if (f == null) {
+                    failReason = "EOF during auth";
+                    break;
+                }
+                if (f.opcode == AosWsFrame.OP_CLOSE) {
+                    failReason = "client closed during auth";
+                    break;
+                }
+                if (f.opcode == AosWsFrame.OP_PING) {
+                    sendFrame(out, AosWsFrame.OP_PONG, f.payload);
+                    continue;
+                }
+                if (f.opcode != AosWsFrame.OP_TEXT) continue; // binary etc.: ignore
+                String text = new String(f.payload, StandardCharsets.UTF_8);
+                JSONObject o;
+                try {
+                    o = new JSONObject(text);
+                } catch (Exception e) {
+                    failReason = "malformed auth frame";
+                    break;
+                }
+                if ("auth".equals(o.optString("cmd")) && o.has("digest")) {
+                    String expected = AosWsAuth.digest(nonce, password);
+                    authenticated = expected != null
+                            && AosWsAuth.verify(expected, o.optString("digest"));
+                    if (!authenticated) failReason = "wrong digest";
+                    break;
+                }
+                // Anything else pre-auth (e.g. a mute command) is rejected — no
+                // state is touched; keep waiting for the real answer.
+                Log.w(TAG, "WS pre-auth frame from " + peer + " rejected (not authenticated): " + text);
+            }
+            if (!authenticated) {
+                // Best effort: tell the client why, then hang up. The finally block
+                // closes the socket; `registered` is false, so no onClientGone fires.
+                try {
+                    sendFrame(out, AosWsFrame.OP_TEXT,
+                            "{\"type\":\"auth_failed\"}".getBytes(StandardCharsets.UTF_8));
+                } catch (IOException ignored) {
+                    // peer already gone (EOF/close); nothing left to inform
+                }
+                Log.w(TAG, "WS auth failed for " + peer + " (" + failReason + "), connection closed");
+                return;
+            }
+
             // Browsers send nothing on an idle audio WS (no app-level pings), so a
             // read timeout here would drop healthy connections every 15 s — observed
             // flapping with the M5B mute policy. Idle is normal; dead clients are
             // reaped by failed writes in broadcastPcm/broadcastText instead.
             s.setSoTimeout(0);
 
-            // hello frame describes the audio format. It MUST go out before the
-            // client joins the broadcast group: onClientJoined() can trigger the
-            // M5B mute-policy broadcast, and a client that receives a mute frame
-            // before its hello desynchronises players (and our T10 test).
+            // hello frame describes the audio format. It MUST go out after auth and
+            // before the client joins the broadcast group: onClientJoined() can
+            // trigger the M5B mute-policy broadcast, and a client that receives a
+            // mute frame before its hello desynchronises players (and our T10 test).
             sendFrame(out, AosWsFrame.OP_TEXT, mHelloJson.getBytes(StandardCharsets.UTF_8));
 
             synchronized (mClients) {
                 mClients.add(s);
             }
             registered = true;
-            Log.i(TAG, "WS client connected: " + peer + " (now " + clientCount() + ")");
+            Log.i(TAG, "WS client authenticated + connected: " + peer + " (now " + clientCount() + ")");
             if (mClientJoinedListener != null) mClientJoinedListener.onClientJoined();
 
             // read loop: close/ping are protocol; TEXT frames carry small JSON
