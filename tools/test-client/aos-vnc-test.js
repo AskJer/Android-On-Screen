@@ -23,7 +23,10 @@
  *   T7  Input injection accepted (pointer move + modifier key press/release), socket stays alive
  *   T8  HTTP: /vnc.html served (200) on the web port
  *   T9  Clean disconnect
- *   T10 Audio WebSocket (port+1): RFC 6455 handshake, hello JSON, >=1 PCM binary frame
+ *   T10 Audio WebSocket (port+1): RFC 6455 handshake, auth challenge/response,
+ *       hello JSON, >=1 PCM binary frame
+ *   T10b Audio WS negative: wrong-password digest gets auth_failed and NO hello
+ *       (unauthenticated peers must learn nothing — M4 hardening)
  */
 'use strict';
 
@@ -361,8 +364,9 @@ async function main() {
 		req.on('error', (e) => { record('T8', 'noVNC page served over HTTP', false, e.message); resolve(); });
 	});
 
-	// -- T10: audio WebSocket channel (VNC port + 1) --------------------------
+	// -- T10/T10b: audio WebSocket channel (VNC port + 1) ---------------------
 	await t10AudioWs();
+	await t10bAudioWsAuthNegative();
 
 	finish();
 }
@@ -387,6 +391,84 @@ async function readWsFrame(sock, rx, label, timeoutMs = 15000) {
 	return { fin, opcode, payload };
 }
 
+/** Build a masked client->server WebSocket frame (RFC 6455 §5.3: client MUST mask). */
+function wsMaskedFrame(opcode, payload) {
+	const mask = crypto.randomBytes(4);
+	const masked = Buffer.alloc(payload.length);
+	for (let i = 0; i < payload.length; i++) masked[i] = payload[i] ^ mask[i % 4];
+	let head;
+	if (payload.length < 126) {
+		head = Buffer.from([0x80 | opcode, 0x80 | payload.length]);
+	} else if (payload.length < 65536) {
+		head = Buffer.alloc(4);
+		head[0] = 0x80 | opcode; head[1] = 0x80 | 126;
+		head.writeUInt16BE(payload.length, 2);
+	} else {
+		head = Buffer.alloc(10);
+		head[0] = 0x80 | opcode; head[1] = 0x80 | 127;
+		head.writeBigUInt64BE(BigInt(payload.length), 2);
+	}
+	return Buffer.concat([head, mask, masked]);
+}
+
+/**
+ * Complete the RFC 6455 opening handshake against the audio port.
+ * Throws on connect/handshake failure; resolves with the response headers.
+ */
+async function wsHandshake(sock, rx, port, label) {
+	const wsKey = crypto.randomBytes(16).toString('base64');
+	const req = [
+		'GET / HTTP/1.1',
+		`Host: ${HOST}:${port}`,
+		'Upgrade: websocket',
+		'Connection: Upgrade',
+		`Sec-WebSocket-Key: ${wsKey}`,
+		'Sec-WebSocket-Version: 13',
+		'', ''
+	].join('\r\n');
+	await writeAll(sock, Buffer.from(req));
+	// read response headers up to the blank line
+	let hdrs = null;
+	const t0 = Date.now();
+	while (Date.now() - t0 < 10000) {
+		const idx = rx.buf.indexOf('\r\n\r\n');
+		if (idx >= 0) {
+			hdrs = rx.buf.subarray(0, idx + 4).toString('ascii');
+			rx.buf = rx.buf.subarray(idx + 4);
+			break;
+		}
+		if (rx.error) throw new Error('socket error during handshake: ' + rx.error.message);
+		if (rx.buf.length === 0 && Date.now() - t0 > 3000) throw new Error('server closed during handshake');
+		await sleep(20);
+	}
+	if (!hdrs) throw new Error('handshake response timeout');
+	const statusLine = hdrs.split('\r\n')[0];
+	const expectedAccept = crypto.createHash('sha1').update(wsKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+	const acceptOk = new RegExp('Sec-WebSocket-Accept: ' + expectedAccept.replace(/[+/]/g, '\\$&'), 'i').test(hdrs);
+	const up101 = /HTTP\/1\.1 101/.test(statusLine);
+	D(`${label}: handshake status='${statusLine}' accept-ok=${acceptOk}`);
+	if (!up101 || !acceptOk) throw new Error(`bad handshake: ${statusLine}, acceptOk=${acceptOk}`);
+	return hdrs;
+}
+
+/**
+ * Answer the server's nonce challenge: wait for {"type":"auth_required",...},
+ * reply with {"cmd":"auth","digest":SHA-256(nonce + ':' + password)} (the same
+ * pure computation the browser player does). Returns the parsed challenge.
+ */
+async function wsAuthenticate(sock, rx, password, label) {
+	const f = await readWsFrame(sock, rx, label + ' auth_required', 10000);
+	if (f.opcode !== 0x1) throw new Error(`${label}: expected text auth_required frame, got opcode ${f.opcode}`);
+	const j = JSON.parse(f.payload.toString('utf8'));
+	if (!j || j.type !== 'auth_required' || typeof j.nonce !== 'string' || j.nonce.length === 0) {
+		throw new Error(`${label}: first frame after 101 was not auth_required: ${f.payload.toString('utf8')}`);
+	}
+	D(`${label}: challenge nonce=${j.nonce}`);
+	const digest = crypto.createHash('sha256').update(j.nonce + ':' + password, 'utf8').digest('hex');
+	await writeAll(sock, wsMaskedFrame(0x1, Buffer.from(JSON.stringify({ cmd: 'auth', digest }), 'utf8')));
+	return j;
+}
+
 async function t10AudioWs() {
 	const AUDIO_PORT = parseInt(arg('--audio-port', String(PORT + 1)), 10);
 	D(`T10: connecting to audio WS ${HOST}:${AUDIO_PORT}`);
@@ -399,43 +481,9 @@ async function t10AudioWs() {
 	}
 	const rx = attachBuffer(sock);
 	try {
-		// --- RFC 6455 opening handshake ---
-		const wsKey = crypto.randomBytes(16).toString('base64');
-		const req = [
-			'GET / HTTP/1.1',
-			`Host: ${HOST}:${AUDIO_PORT}`,
-			'Upgrade: websocket',
-			'Connection: Upgrade',
-			`Sec-WebSocket-Key: ${wsKey}`,
-			'Sec-WebSocket-Version: 13',
-			'', ''
-		].join('\r\n');
-		await writeAll(sock, Buffer.from(req));
-		// read response headers up to the blank line
-		let hdrs = null;
-		const t0 = Date.now();
-		while (Date.now() - t0 < 10000) {
-			const idx = rx.buf.indexOf('\r\n\r\n');
-			if (idx >= 0) {
-				hdrs = rx.buf.subarray(0, idx + 4).toString('ascii');
-				rx.buf = rx.buf.subarray(idx + 4);
-				break;
-			}
-			if (rx.error) throw new Error('socket error during handshake: ' + rx.error.message);
-			if (rx.buf.length === 0 && Date.now() - t0 > 3000) throw new Error('server closed during handshake');
-			await sleep(20);
-		}
-		if (!hdrs) throw new Error('handshake response timeout');
-		const statusLine = hdrs.split('\r\n')[0];
-		const expectedAccept = crypto.createHash('sha1').update(wsKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-		const acceptOk = new RegExp('Sec-WebSocket-Accept: ' + expectedAccept.replace(/[+/]/g, '\\$&'), 'i').test(hdrs);
-		const up101 = /HTTP\/1\.1 101/.test(statusLine);
-		D(`T10: handshake status='${statusLine}' accept-ok=${acceptOk}`);
-		if (!up101 || !acceptOk) {
-			record('T10', 'audio WebSocket channel', false, `bad handshake: ${statusLine}, acceptOk=${acceptOk}`);
-			sock.destroy();
-			return;
-		}
+		await wsHandshake(sock, rx, AUDIO_PORT, 'T10');
+		// M4: the server now challenges before revealing anything — authenticate first.
+		await wsAuthenticate(sock, rx, PASSWORD, 'T10');
 
 		// --- hello frame (text JSON) ---
 		// Tolerate other text frames (e.g. M5B mute-policy broadcasts) that may
@@ -478,6 +526,58 @@ async function t10AudioWs() {
 		await sleep(200);
 	} catch (e) {
 		record('T10', 'audio WebSocket channel', false, e.message);
+	} finally {
+		try { sock.destroy(); } catch (ignored) { }
+	}
+}
+
+/**
+ * T10b (negative): a client that answers the challenge with the WRONG password
+ * must get {"type":"auth_failed"} and a hang-up — and must NOT receive the
+ * hello (format details), any PCM, or any other state. Runs on its own socket.
+ */
+async function t10bAudioWsAuthNegative() {
+	const AUDIO_PORT = parseInt(arg('--audio-port', String(PORT + 1)), 10);
+	D(`T10b: connecting to audio WS ${HOST}:${AUDIO_PORT} (wrong-password negative test)`);
+	let sock;
+	try {
+		sock = await connect(HOST, AUDIO_PORT);
+	} catch (e) {
+		record('T10b', 'audio WS rejects wrong password', false, `connect failed: ${e.message}`);
+		return;
+	}
+	const rx = attachBuffer(sock);
+	try {
+		await wsHandshake(sock, rx, AUDIO_PORT, 'T10b');
+		await wsAuthenticate(sock, rx, 'definitely-wrong-password', 'T10b');
+
+		// Expect auth_failed as the next text frame; a hello (or any binary
+		// frame) would mean unauthenticated state leaked — fail loudly.
+		let outcome = 'timeout (no frame, no close)';
+		let ok = false;
+		const deadline = Date.now() + 8000;
+		while (Date.now() < deadline) {
+			let f;
+			try {
+				f = await readWsFrame(sock, rx, 'T10b post-auth', Math.max(500, deadline - Date.now()));
+			} catch (e) {
+				outcome = `server closed connection (${e.message})`;
+				ok = false; // closed without telling us auth_failed — inconclusive
+				break;
+			}
+			if (f.opcode === 0x1) {
+				const j = JSON.parse(f.payload.toString('utf8'));
+				if (j && j.type === 'auth_failed') { outcome = 'auth_failed received'; ok = true; break; }
+				if (j && j.type === 'hello') { outcome = 'LEAK: hello received despite wrong password'; break; }
+				D(`T10b: unexpected text frame: ${f.payload.toString('utf8')}`);
+			} else if (f.opcode === 0x2) {
+				outcome = 'LEAK: PCM received despite wrong password';
+				break;
+			}
+		}
+		record('T10b', 'audio WS rejects wrong password', ok, outcome);
+	} catch (e) {
+		record('T10b', 'audio WS rejects wrong password', false, e.message);
 	} finally {
 		try { sock.destroy(); } catch (ignored) { }
 	}
