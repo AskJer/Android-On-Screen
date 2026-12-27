@@ -76,8 +76,8 @@ several browser tabs.
   hotspot/direct-connect mode, no internet exposure paths
 - **Mandatory password** — the device refuses to start the server until a password is set
 - **URL-first UX** — the connection URL shown large on the Android screen (live-updating,
-  copyable, QR code), an mDNS `http://<hostname>.local:…` alternative, and an on-device
-  log of connection attempts (who connected, who was refused)
+  copyable, QR code) and an on-device log of connection attempts (who connected, who was
+  refused)
 - **Audio streaming to the browser** — device audio is captured (Android 10+) and streamed
   over a WebSocket to the noVNC page, with an optional "silence phone while streaming" mode
 

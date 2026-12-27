@@ -1211,19 +1211,6 @@ public class MainActivity extends AppCompatActivity {
             mLastQrUrl = url;
             generateQr(url);
         }
-        // M5-backlog (mDNS): offer the friendlier http://<hostname>.local:… URL as a
-        // second line when the device's mDNS hostname is known. The QR stays on the
-        // IP URL — it is the most reliable resolution path.
-        TextView mdnsLine = findViewById(R.id.connectUrlMdns);
-        String mdnsHost = MainService.getMdnsHostname();
-        if (mdnsHost != null) {
-            String mdnsUrl = "http://" + mdnsHost + ".local:" + (port - 100) + "/";
-            mdnsLine.setText(getString(R.string.m2_mdns_label) + " " + mdnsUrl);
-            mdnsLine.setVisibility(View.VISIBLE);
-            Log.d(TAG_M2, "connect card mDNS URL: " + mdnsUrl);
-        } else {
-            mdnsLine.setVisibility(View.GONE);
-        }
         findViewById(R.id.connectCard).setVisibility(View.VISIBLE);
     }
 
@@ -1231,7 +1218,6 @@ public class MainActivity extends AppCompatActivity {
         mLastConnectUrl = null;
         mLastQrUrl = null;
         findViewById(R.id.connectCard).setVisibility(View.GONE);
-        findViewById(R.id.connectUrlMdns).setVisibility(View.GONE);
     }
 
     /** Render a QR code for [url] off the main thread (zxing is pure Java). */
@@ -1375,13 +1361,6 @@ public class MainActivity extends AppCompatActivity {
                 // M2: connect-card status line + connection event log ride along on the same broadcast
                 updateConnectStatus(clientList.getClients().size());
                 updateEventLogDisplay(intent.getStringExtra(MainService.EXTRA_EVENTS));
-                // M5-backlog (mDNS): NSD registration completes async — if the card is up but
-                // the .local line is still hidden while a hostname has since arrived, refresh.
-                if (MainService.getMdnsHostname() != null
-                        && findViewById(R.id.connectUrlMdns).getVisibility() == View.GONE) {
-                    Log.d(TAG_M2, "mDNS hostname became available after card render, refreshing card");
-                    updateAddressesDisplay();
-                }
                 if(clientList.getClients().isEmpty()) {
                     // hide connections list
                     findViewById(R.id.connectionsHeading).setVisibility(View.GONE);

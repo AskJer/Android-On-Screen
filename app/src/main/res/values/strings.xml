@@ -36,7 +36,6 @@
     <string name="m2_clients_connected">%1$s client(s) connected</string>
     <string name="m2_qr_description">QR code of the connect URL</string>
     <string name="m2_event_log_heading">Connection activity</string>
-    <string name="m2_mdns_label">or by name:</string>
     <string name="m2_event_log_empty">No connection activity yet</string>
     <string name="m2_event_entry">%1$s  %2$s  %3$s</string>
     <string name="main_activity_connection_from">From %1$s</string>

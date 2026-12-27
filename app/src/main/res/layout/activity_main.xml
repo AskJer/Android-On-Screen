@@ -40,18 +40,6 @@
                 android:hyphenationFrequency="none"
                 android:text="@string/m2_waiting" />
 
-            <!-- mDNS alternative (http://<hostname>.local:…) — only shown when known -->
-            <TextView
-                android:id="@+id/connectUrlMdns"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textIsSelectable="true"
-                android:typeface="monospace"
-                android:textSize="14sp"
-                android:hyphenationFrequency="none"
-                android:visibility="gone" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
