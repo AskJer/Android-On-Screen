@@ -304,20 +304,38 @@ public class AosAudio {
     }
 
     /**
-     * Desired phone-silence state: manual override if set, else automatic
-     * (setting enabled AND capture active AND at least one browser connected).
-     * Applies changes and broadcasts the new state to all players.
+     * Desired phone-silence state, as a pure decision function (package-private
+     * static so JVM tests can exercise the transitions without Android):
+     *
+     * - no clients connected => never muted (and the stale manual override is
+     *   cleared by the caller — a "client" choice must not survive into the next
+     *   session and strand the phone silent)
+     * - no active capture => never muted (nothing is playing anyway)
+     * - manual override (browser mute command) => the override, while a session
+     *   with capture is live
+     * - otherwise => the user's "silence the phone" preference
+     */
+    static boolean computeDesiredMute(Boolean manualMute, boolean pref, boolean capturing, int clientCount) {
+        if (clientCount == 0 || !capturing) return false;
+        if (manualMute != null) return manualMute;
+        return pref;
+    }
+
+    /**
+     * Applies the policy above and broadcasts the new state to all players.
      */
     private synchronized void updateMutePolicy() {
         if (mWsServer == null || !mWsServer.isRunning() || mAppContext == null) return;
-        boolean desired;
-        if (mManualMute != null) {
-            desired = mManualMute;
-        } else {
-            boolean pref = androidx.preference.PreferenceManager.getDefaultSharedPreferences(mAppContext)
-                    .getBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, true);
-            desired = pref && mCapturer != null && mWsServer.clientCount() > 0;
+        // The last client leaving invalidates any manual override: clear it so a
+        // browser that chose "client" (phone silent) and then vanished cannot
+        // strand the phone muted for the next session or for local playback.
+        if (mWsServer.clientCount() == 0 && mManualMute != null) {
+            Log.i(TAG, "updateMutePolicy: no clients left — clearing stale manual mute override");
+            mManualMute = null;
         }
+        boolean pref = androidx.preference.PreferenceManager.getDefaultSharedPreferences(mAppContext)
+                .getBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, true);
+        boolean desired = computeDesiredMute(mManualMute, pref, mCapturer != null, mWsServer.clientCount());
         if (desired == mPhoneMuted) return;
         Log.i(TAG, "updateMutePolicy: " + (desired ? "SILENCING phone (media volume -> 0)"
                 : "un-silencing phone (restoring volume)")
