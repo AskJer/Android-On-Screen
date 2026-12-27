@@ -51,15 +51,32 @@ public class MediaProjectionRequestActivity extends AppCompatActivity {
     private static final int REQ_RECORD_AUDIO = 4242;
     public static final String EXTRA_UPGRADING_FROM_NO_OR_FALLBACK_SCREEN_CAPTURE = "upgrading_from_no_or_fallback_screen_capture";
     public static final String EXTRA_OMIT_FALLBACK_SCREEN_CAPTURE_DIALOG = "omit_fallback_screen_capture_dialog";
+    private static final String STATE_RECORD_AUDIO_REQUESTED = "recordAudioRequested";
     private boolean mIsUpgradingFromNoOrFallbackScreenCapture;
     private int mRequestCode;
     private AlertDialog mDialog;
+    /**
+     * RECORD_AUDIO is requested at most once per start flow: a deny must not
+     * loop the user back through the same dialog (handleIntent re-enters from
+     * onRequestPermissionsResult). Survives recreation (rotation) so the
+     * permission result lands on a clean projection-consent path.
+     */
+    private boolean mRecordAudioRequested;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            mRecordAudioRequested = savedInstanceState.getBoolean(STATE_RECORD_AUDIO_REQUESTED);
+        }
         Log.d(TAG, "onCreate");
         handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_RECORD_AUDIO_REQUESTED, mRecordAudioRequested);
     }
 
     @Override
@@ -79,12 +96,17 @@ public class MediaProjectionRequestActivity extends AppCompatActivity {
           and the audio channel stays down. Ask for it up front, before the
           projection consent, so the user sees one coherent permission flow.
           If denied we still proceed: audio degrades gracefully to "unsupported"
-          exactly as on pre-Android-10 devices.
+          exactly as on pre-Android-10 devices. Skipped entirely when the user
+          disabled audio streaming in settings, and asked at most once per start
+          flow (mRecordAudioRequested) so a deny cannot loop the dialog.
         */
-        if (Build.VERSION.SDK_INT >= 29
+        boolean audioEnabled = PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, true);
+        if (Build.VERSION.SDK_INT >= 29 && audioEnabled && !mRecordAudioRequested
                 && ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             Log.i(TAG, "RECORD_AUDIO not granted; requesting before projection consent");
+            mRecordAudioRequested = true;
             ActivityCompat.requestPermissions(this,
                     new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
             return; // continue from onRequestPermissionsResult()
