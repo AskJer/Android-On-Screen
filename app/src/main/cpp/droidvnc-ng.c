@@ -104,24 +104,22 @@ static void aosReportBlocked(const char *context, const char *peer, const char *
         return;
     }
 
-    jclass cls = (*env)->FindClass(env, "com/androidonscreen/app/MainService");
-    if (cls != NULL) {
-        jmethodID mid = (*env)->GetStaticMethodID(env, cls, "onAosPeerBlocked",
-                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
-        if (mid != NULL) {
-            jstring jContext = (*env)->NewStringUTF(env, context ? context : "?");
-            jstring jPeer = (*env)->NewStringUTF(env, peer ? peer : "unknown");
-            jstring jReason = (*env)->NewStringUTF(env, reason ? reason : "denied");
-            (*env)->CallStaticVoidMethod(env, cls, mid, jContext, jPeer, jReason);
-            if ((*env)->ExceptionCheck(env))
-                (*env)->ExceptionDescribe(env);
-            (*env)->DeleteLocalRef(env, cls);
-            (*env)->DeleteLocalRef(env, jContext);
-            (*env)->DeleteLocalRef(env, jPeer);
-            (*env)->DeleteLocalRef(env, jReason);
-        }
-    } else {
-        (*env)->ExceptionClear(env);
+    /* Use the cached global class ref from JNI_OnLoad: FindClass on a freshly
+       attached listener thread resolves against the thread's (empty) bootstrap
+       loader and would fail for app classes. */
+    if (theMainService == NULL) return;
+    jmethodID mid = (*env)->GetStaticMethodID(env, theMainService, "onAosPeerBlocked",
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    if (mid != NULL) {
+        jstring jContext = (*env)->NewStringUTF(env, context ? context : "?");
+        jstring jPeer = (*env)->NewStringUTF(env, peer ? peer : "unknown");
+        jstring jReason = (*env)->NewStringUTF(env, reason ? reason : "denied");
+        (*env)->CallStaticVoidMethod(env, theMainService, mid, jContext, jPeer, jReason);
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionDescribe(env);
+        (*env)->DeleteLocalRef(env, jContext);
+        (*env)->DeleteLocalRef(env, jPeer);
+        (*env)->DeleteLocalRef(env, jReason);
     }
 
     if (attached)
@@ -161,6 +159,7 @@ static rfbBool aosPeerFilterHook(rfbScreenInfoPtr screen, struct sockaddr *sa, i
         }
         __android_log_print(ANDROID_LOG_WARN, AOS_PEER_FILTER_TAG,
                 "peerFilter(%s): DENY %s (not in LAN table)", context, peerStr);
+        aosReportBlocked(context, peerStr, "not on LAN");
         return FALSE;
     }
 
