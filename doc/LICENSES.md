@@ -4,7 +4,7 @@ Android-On-Screen is **GPL-2.0-only** (see [COPYING](../COPYING) at the reposito
 root). This document audits every component's license, its compatibility with
 GPL-2.0-only distribution, and where its notices live.
 
-Last audited: 2026-12-25 (M4).
+Last audited: 2026-12-27 (M4).
 
 ## First-party code
 
@@ -12,15 +12,15 @@ Last audited: 2026-12-25 (M4).
 |---|---|---|---|
 | Android-On-Screen app (Kotlin/Java/C) | `app/` | GPL-2.0-only | Fork of droidVNC-NG v2.22.3 with Android-On-Screen additions (LAN-only security core, audio streaming, URL-first UX, rebrand). Derived work — same license as upstream. |
 | `tools/` scripts (bash, Node, Python) | `tools/` | GPL-2.0-only | Written for this project. |
-| `noVNC/app/aos-audio.js` | vendored into assets | GPL-2.0-only | Written for this project (M5A audio player). Served alongside noVNC. |
+| `noVNC/app/aos-audio.js`, `noVNC/index.vnc` | vendored into assets | GPL-2.0-only | Written for this project (M5A/M4 audio player + root landing redirect). Served alongside noVNC. |
 
 ## Vendored / submodule dependencies
 
 | Component | Location | License | GPL-2.0-only compatible? |
 |---|---|---|---|
-| libVNCServer | `libvncserver/` (vendored in-tree, patched) | GPL-2.0-or-later | ✅ Yes (see `libvncserver/COPYING`). Patches: `peerFilterHook` (LAN filter), logging, `rfbMaxClientWait`. |
+| libVNCServer | `libvncserver/` (vendored in-tree, base `8c71f09`, patched) | GPL-2.0-or-later | ✅ Yes (see `libvncserver/COPYING`). Patches: `peerFilterHook` (LAN filter), multi-threaded `httpd.c` with `Content-Length` and `shutdown(SHUT_WR)` graceful teardown (fixes concurrent browser fetches and Android 7 `FIN_WAIT_1` orphan truncation), `listenerRun` HTTP select wakeup, logging, `rfbMaxClientWait`. |
 | libjpeg-turbo | `libjpeg-turbo/` (submodule) | IJG **and** BSD-style zlib License + BSD-3-Clause (SIMD) | ✅ Yes — both are GPL-compatible (see `libjpeg-turbo/LICENSE.md`). Unmodified upstream. |
-| noVNC | `noVNC/` (vendored in-tree) | **MPL-2.0** (core); some fonts SIL OFL 1.1 (see its LICENSE.txt) | ⚠️ MPL-2.0 is a *file-scope* copyleft license. noVNC files are used as served web assets with three small local patches — one injected `<script>` line in `vnc.html`, two event-dispatch patches in `app/ui.js` (`aos:vnc-connected`/`aos:vnc-disconnected`, M4 audio gating), and our own `index.vnc` landing page — plus the separate GPL `aos-audio.js`. All patched files remain in source form in this repo (MPL §3.2 satisfied). We do not link noVNC into the APK's Java/Kotlin code, so no combined-work obligation arises for the app. Documented decision, 2026-12-23 (M0). |
+| noVNC | `noVNC/` (vendored in-tree, base `v1.3.0`) | **MPL-2.0** (core); some fonts SIL OFL 1.1 (see its LICENSE.txt) | ⚠️ MPL-2.0 is a *file-scope* copyleft license. noVNC files are used as served web assets with small local patches — title rebrand + one `<script>` line in `vnc.html`, title rebrand + `aos:vnc-connected`/`aos:vnc-disconnected` event dispatches in `app/ui.js` — alongside our first-party `index.vnc` and `app/aos-audio.js`. All patched files remain in source form in this repo (MPL §3.2 satisfied). We do not link noVNC into the APK's Java/Kotlin code, so no combined-work obligation arises for the app. Documented decision, 2026-12-23 (M0). |
 
 ## Third-party Gradle/Maven dependencies
 

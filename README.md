@@ -38,12 +38,13 @@ mouse, keyboard, and touch control.
 
 No accounts. No cloud. No client software to install on your device. Nothing leaves your LAN.
 
-> **Project status: core features complete.** Built on
-> [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3 with this project's additions:
-> LAN-only enforcement, mandatory password gate, URL-first UX (connect card + QR +
-> connection-activity log), audio streaming to the browser, and phone-silencing while
-> streaming — all implemented and device-verified. Remaining items (multi-device pass, TLS,
-> packaging polish) are tracked in [Plan.md](Plan.md).
+> **Project status: v1.0.0 feature-complete and verified across a five-device Android 7–15 fleet.**
+> Built on [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3 with this project's
+> additions: LAN-only enforcement, mandatory password gate, URL-first UX (bare connect URL +
+> QR + on-device connection-activity log), authenticated audio streaming with a 4-mode output
+> selector on Android 10+, and a multi-threaded HTTP server — all implemented and verified.
+> The remaining v1.0.0 step (manual cross-browser acceptance pass) and post-1.0 backlog are
+> tracked in [Plan.md](Plan.md).
 
 ## How it works
 
@@ -78,8 +79,12 @@ several browser tabs.
 - **URL-first UX** — the connection URL shown large on the Android screen (live-updating,
   copyable, QR code) and an on-device log of connection attempts (who connected, who was
   refused)
-- **Audio streaming to the browser** — device audio is captured (Android 10+) and streamed
-  over a WebSocket to the noVNC page, with an optional "silence phone while streaming" mode
+- **Audio streaming to the browser (Android 10+)** — device playback audio is captured via
+  `AudioPlaybackCapture` and streamed over an authenticated WebSocket (`VNC port + 1`) to the
+  noVNC page, with a 4-mode output selector (**mute / phone / both / client**) that can
+  silence the phone's speaker while streaming and automatically restores it on disconnect.
+  On Android 7–9 (where `AudioPlaybackCapture` does not exist), all audio controls are hidden
+  and the device's audio is left untouched.
 
 **Inherited from the droidVNC-NG foundation:**
 
@@ -90,10 +95,10 @@ several browser tabs.
 - Password-protected VNC authentication
 - Screen scaling, per-client cursors, clipboard sharing (text)
 - Keyboard shortcuts for Home / Back / Recents / Power / volume
-- Zeroconf/Bonjour device discovery, optional start-on-boot
+- Optional start-on-boot
 
-Planned next (see [Plan.md](Plan.md)): multi-device verification pass, optional TLS, and
-packaging/docs polish.
+Post-1.0 backlog (see [Plan.md](Plan.md)): optional TLS (plaintext on a trusted LAN is the
+accepted v1.0 tradeoff).
 
 ## Quick start (LAN walkthrough)
 
@@ -111,11 +116,18 @@ packaging/docs polish.
 iPhone/Android/iPad, smart TV — nothing to install):
 
 1. Make sure it is on the **same WiFi network** as the Android device.
-2. Read the URL off the Android screen — it looks like
-   `http://192.168.1.42:5800/vnc.html?autoconnect=true&show_dot=true&host=192.168.1.42&port=5900`
-   — or tap **Copy URL**, or scan the QR code with your phone's camera.
+2. Read the URL off the Android screen — it looks like `http://192.168.1.42:5800/` — or tap
+   **Copy URL**, or scan the QR code with your phone's camera. Opening the root URL
+   automatically redirects into the noVNC client with the right host and VNC port.
 3. Open it in your browser and enter the password you set on the Android device.
-4. You now have full screen + input + (on Android 10+) audio control from that browser.
+4. You now have full screen + input + (on Android 10+) audio control from that browser. On
+   Android 10+, use the bottom-right **audio out** selector (**mute / phone / both / client**)
+   to choose where sound plays.
+
+> **Privacy note on `RECORD_AUDIO` (Android 10+):** Android requires the `RECORD_AUDIO`
+> runtime permission to activate `AudioPlaybackCapture` (capturing the device's own playback
+> mix). Android-On-Screen **never records the physical microphone**; if you decline the prompt
+> or disable Audio Streaming in Settings, screen and input control still work normally.
 
 Devices that only speak raw VNC (a desktop VNC viewer) can also connect directly to port
 **5900** — but browsers are the intended client. Multiple devices? Open multiple tabs; each

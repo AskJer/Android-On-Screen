@@ -7,13 +7,12 @@
 macOS (Apple Mac), Linux, Chromebook, other phones/tablets, even smart TVs with browsers —
 via a VNC-style onscreen interface, LAN-only.
 
-**Status:** M0, M1 (security core), **M2 (URL-first UX)** and **M5A/M5B audio** all complete
-(audio owner-verified in a real browser: browser-only audio while connected, phone audio
-restored on disconnect). **Three-device test environment live 2026-12-25, re-verified
-2026-12-26** (Android 7 / 9 / 10): A10 10/10 (audio streaming confirmed), A7/A9 9/10
-(T10 audio expected-fail below API 29). A9 recovered same day after the update-install
-left its permission chain stuck (see changelog). **M3 tab-title polish done 2026-12-26.** Next up: M4
-browser-matrix owner pass, M5 backlog.
+**Status:** M0, M1 (security core), M2 (URL-first UX), M3 (five-device fleet + tab titles),
+M5A/M5B audio, M5 backlog closure, and M4 hardening + Priority 2/3 packaging polish are all
+complete. Five-device fleet (Android 7.1.2 / 9 / 10 / 14 / 15) live; Android 7 HTTP
+truncation/concurrency bug fixed (`httpd.c` multi-threaded + `shutdown(SHUT_WR)` drain),
+and all web/app audio UI is cleanly hidden on unsupported devices (Android 7–9). Next up:
+final owner M4 browser-matrix acceptance pass for v1.0.0.
 
 ---
 
@@ -52,9 +51,7 @@ Everything needed for the Android side is already installed:
 | C/C++ toolchain | gcc/g++ 13.3, cmake 3.28.3, pkg-config 1.8.1 | NDK handles Android cross-compiles |
 | Go / Rust | 1.27.5 / 1.100.1 | Available if ever needed (not planned) |
 
-**Open question (resolve in M0):** the upstream project's Gradle/AGP version vs. JDK 25 and
-its NDK revision expectations. May need `sdkmanager` to fetch an extra platform/build-tools
-pair, or minor Gradle wrapper bumps. All fixes stay inside this repo.
+*(Build toolchain compatibility resolved in M0 — see Q2.)*
 
 ---
 
@@ -246,7 +243,7 @@ and ship complete corresponding source.
       "Connection activity" list under the connections section. Verified on-device: connect and
       disconnect entries from the Node test suite visible in a screencap.
 
-### M3 — Multi-device friendliness `[~]` — five-device test env live 2026-12-27
+### M3 — Multi-device friendliness `[x]` — complete (five-device fleet live 2026-12-27)
 - [x] Verify two devices on one LAN with distinct URLs from one browser — **superseded by a
       three-device env** (Blackview BV5500Pro A9 @ 192.168.0.70, LG Stylo 6 A10 @ 192.168.0.64,
       LG X210 A7 @ 192.168.0.188). Each serves its own URL (HTTP 200 + connect card confirmed
@@ -266,7 +263,7 @@ and ship complete corresponding source.
       done 2026-12-26: `<title>` in `vnc.html` and `PAGE_TITLE` in `ui.js` rebranded to
       "Android-On-Screen"; on connect ui.js already prepends the desktop name (device model),
       so tabs read e.g. "BV5500Pro - Android-On-Screen". No new URL param, no MainActivity
-      change. Submodule commit `59779c6` (local only, fork decision pending — see Q&A).
+      change. Now vendored in-tree under `noVNC/` (`7ee8b49`, see Q9).
 
 ### M4 — Packaging & docs `[~]`
 - [x] Rebrand (name/icon), release signing setup (debug for now, release keys later) —
@@ -309,27 +306,53 @@ and ship complete corresponding source.
       the default locale + 16 translations (239 entries). Verified: 72/72 JVM green and the
       five-device suite on the new build (results in the changelog below).
 
+- [x] Priority 3 — Branding, CI, fastlane, docs & Android 7 web fix (2026-12-27):
+      (1) Fixed Android 7 web page failure ("noVNC encountered an error:" + unstyled DOM):
+      replaced `libvncserver/src/libvncserver/httpd.c`'s single-`httpSock` handler with a
+      bounded multi-threaded server (up to 32 workers) sending `Content-Length` + proper MIME
+      types + `shutdown(SHUT_WR)` peer-drain before `close()` (eliminates both concurrent
+      browser `ECONNRESET` drops and Android 7's Linux 3.18 `FIN_WAIT_1` orphan truncation at
+      13,068 bytes), plus added `httpListenSock`/`httpListen6Sock` to `listenerRun`'s `select()`.
+      (2) Fixed multi-client `ConcurrentModificationException` in
+      `AosAudioWebSocketServer.broadcastToClientsLocked` (`it.remove()` instead of
+      `mClients.remove()`, covered by `AosAudioBroadcastTest`); added service-side port range
+      check (`PORT_MIN..PORT_MAX`) in `MainService.vncStartServer` and persisted legacy-port
+      normalization in `MainActivity.onCreate`.
+      (3) Hidden-when-unsupported audio UX: `noVNC/app/aos-audio.js` hides `#aos-audio-ctrl`
+      and `#aos-audio-badge` until `hello.supported === true`, detaches cleanly without sending
+      mute commands on `supported: false` (Android 7–9), and hides audio rows in Android
+      Settings below API 29 (`AosAudio` ignores mute commands when capture is unavailable).
+      (4) Upstream cleanup: repointed `survey_url` / feedback button to GitHub Issues, fixed
+      broken `bk138/Android-On-Screen` URL across all 16 localized `strings.xml` files, removed
+      upstream `.github/FUNDING.yml`, updated `.github/ISSUE_TEMPLATE/*` and
+      `.github/workflows/ci.yml` (`main` branch, NDK/CMake install, `audio-ui-test.js`,
+      `testDebugUnitTest`, Debug + Release builds), updated `fastlane/` for Android-On-Screen,
+      and synced `README.md`, `doc/LICENSES.md`, and `Plan.md`.
+
 #### M4 manual acceptance checklist (owner pass, once per browser)
 
-Run on the target browser against the A10 (192.168.0.64, password `q`):
+Run on the target browser against an Android 10+ device (e.g. A10 at `192.168.0.64`,
+password `q`) and one pre-Android-10 device (e.g. A7 at `192.168.0.188` or A9 at
+`192.168.0.70`):
 
-1. **Connect** — open `http://192.168.0.64:5800/` → redirects to vnc.html, autoconnects,
-   password prompt appears; wrong password is refused; correct password connects and the
-   framebuffer + input work.
-2. **Audio badge lifecycle** — badge reads "waiting for VNC session" while disconnected,
-   "authenticating…" after connect, then audio state; audio heard in the browser once a
-   page click has happened (autoplay gesture).
-3. **4-mode selector** — click each of mute/phone/both/client in turn: phone audio follows
-   the expected half of each mode, browser audio follows the other half; reload → the
-   selected mode is restored and re-applied without re-clicking.
-4. **Disconnect cleanup** — close the tab (or press Disconnect): phone audio returns within
-   ~1 s; reopening the page starts clean (badge returns to "waiting for VNC session").
-5. **Wrong-password negative** — with the audio password wrong (temporarily change the VNC
-   password), the page still connects video but the audio badge shows the auth-failure state
-   and no audio flows. (Optional — requires a password change.)
+1. **Connect (Android 10+ & Android 7/9)** — open `http://<ip>:5800/` → redirects to
+   `vnc.html`, loads with full CSS/UI (no raw DOM / error screen), autoconnects, password
+   prompt appears; wrong password is refused; correct password connects and framebuffer +
+   input work.
+2. **Audio UI on Android 10+** — no audio controls appear before login; after VNC auth
+   succeeds, audio selector + badge appear, and audio is heard in the browser once a page
+   click happens (autoplay gesture).
+3. **4-mode selector (Android 10+)** — click each of mute/phone/both/client in turn: phone
+   audio follows the expected half of each mode, browser audio follows the other half;
+   reload → the selected mode is restored and re-applied without re-clicking.
+4. **Disconnect cleanup (Android 10+)** — close the tab (or press Disconnect): phone audio
+   returns within ~1 s; audio controls hide cleanly on disconnect.
+5. **Unsupported devices (Android 7 & 9)** — connect to A7 (`192.168.0.188`) and A9
+   (`192.168.0.70`): page loads cleanly with full styling, **zero** audio UI/controls appear
+   in the browser, and the phone's own audio is left untouched.
 
 Browser matrix: Chrome/Edge/Firefox (Windows), Chrome/Firefox (Linux), Safari (macOS/iOS),
-Chrome (Android); TV browsers best-effort. Expected result on each: items 1–4 pass.
+Chrome (Android); TV browsers best-effort. Expected result on each: items 1–5 pass.
 
 ### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
@@ -425,7 +448,6 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
       (owner decision 2026-12-27): v1.0 ships plaintext HTTP/WS on the trusted LAN** (Q6
       accepted). Do not implement for v1.0; if revisited post-1.0, prefer a user-supplied cert
       over the self-signed-warning UX.
-- [ ] Optional TLS (self-signed warning tradeoff vs. LAN threat model)
 
 ---
 
@@ -701,3 +723,40 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   `dumpsys dropbox --print data_app_crash` + `files/crash-log.txt` (both clean today). Bonus
   from the reboot: A7's a11y grant auto-bound at boot and ACTION_START brought the server up
   with zero taps; the post-reboot suite re-run confirms the same baseline.
+- **2026-12-27** — **Android 7 web-load fix, hidden audio UI on old devices, P1/P2 gap fixes,
+  and Priority 3 (M4 branding, CI, fastlane, docs) completed; five-device fleet re-verified.**
+  - **Root-caused and fixed Android 7 broken web page ("noVNC encountered an error:" + raw
+    unstyled DOM):** live TCP/kernel inspection (`ss -ti` + `/proc/net/tcp`) proved two
+    compounding bugs in `libvncserver/src/libvncserver/httpd.c`: (1) `httpd.c` served only one
+    `httpSock` and abruptly closed active connections whenever parallel browser fetches arrived
+    (`10/12` `ECONNRESET` on A7), and (2) `httpd.c` called `close()` immediately after writing,
+    orphaning sockets with `>13 KB` in flight into `FIN_WAIT_1` (`uid=0`, `sk_socket=NULL`),
+    which Android 7's Linux 3.18 kernel with Battery Saver (`Restrict power: true`) stopped
+    ACKing past the 10-segment initial window (truncating `vnc.html`, `base.css`, `ui.js`,
+    `aos-audio.js` at `13,068` TCP bytes and resetting ~7.2 s later). The old T8 test had
+    masked this by double-recording a truncated `13,030`-byte response as both FAIL and PASS.
+    Replaced `httpd.c` with a bounded multi-threaded server (up to 32 detached workers), proper
+    MIME types, exact `Content-Length`, `shutdown(SHUT_WR)` + peer drain before `close()`, and
+    woke `listenerRun`'s `select()` directly on `httpListenSock`/`httpListen6Sock`. Post-fix
+    12-parallel burst on A7: **12/12 `HTTP 200`, `complete=true`, exact byte counts in <0.5 s**.
+  - **P1/P2 audit fixes:** fixed multi-client `ConcurrentModificationException` in
+    `AosAudioWebSocketServer.broadcastToClientsLocked` (`it.remove()` instead of
+    `mClients.remove()`, new `AosAudioBroadcastTest`); added `PORT_MIN..PORT_MAX` validation
+    to `MainService.vncStartServer` and persisted legacy-port normalization in
+    `MainActivity.onCreate`; hardened T8 in `tools/test-client/aos-vnc-test.js` to run a
+    7-asset concurrent burst and assert `res.complete` + `Content-Length` + `</html>`.
+  - **Audio UI hidden on unsupported devices (owner decision):** `noVNC/app/aos-audio.js` now
+    hides `#aos-audio-ctrl` and `#aos-audio-badge` until `hello.supported === true`, never
+    sends mute commands when unsupported, and detaches cleanly on `supported: false`;
+    `MainActivity` hides the audio settings rows below API 29 and `AosAudio` ignores mute
+    commands when capture is unavailable. `audio-ui-test.js` expanded (all 36 checks pass).
+  - **Priority 3 M4 polish:** repointed `survey_url` / feedback button to GitHub Issues; fixed
+    `bk138/Android-On-Screen` → `AskJer/Android-On-Screen` in all 16 localized `strings.xml`
+    files; removed `.github/FUNDING.yml`; updated `.github/ISSUE_TEMPLATE/*`,
+    `.github/workflows/ci.yml` (`main`, NDK/CMake, Node + JVM tests, Debug + Release builds),
+    `fastlane/`, `.gitignore` (`.kotlin/`), `README.md`, `doc/LICENSES.md`, and `Plan.md`.
+  - **Verification:** **74/74 JVM unit tests green**, `audio-ui-test.js` **36/36 green**,
+    `assembleDebug` + unsigned `assembleRelease` green across all 4 ABIs, and live five-device
+    suite with strengthened concurrent T8: A10 **11/11**, M34 **11/11**, M35 **11/11**, A9
+    **10/11**, A7 **10/11** (T10 expected-fail below API 29; T8 `7/7 ok 15348/15348B` on all
+    five devices). Ready for owner's manual browser-matrix acceptance pass.
