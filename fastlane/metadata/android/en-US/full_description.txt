@@ -1,30 +1,15 @@
-Turn your Android device into a remote-controlled workstation with droidVNC-NG, a powerful, open-source VNC server designed for local networks. This app offers a versatile solution for remote access.
+Remote-control your Android device from any modern web browser — Windows, macOS, Linux, Chromebook, another phone or tablet, or a smart TV with a browser — with nothing to install on the viewing device.
 
-<b>💻 Remote Control & Interaction</b>
+<b>🌐 Browser-Only, LAN-Only</b>
 
-• Screen Sharing: Share your device's screen over the network, with optional scaling on the server side for better performance.
-• Remote Control: Use your VNC client to control your device, including mouse and keyboard input. To enable this, you need to activate the AccessibilityService for the app on your device.
-• Special Key Functions: Remotely trigger key functions like 'Recent Apps,' Home button, Back button, Power and volume controls.
-• Text Copy & Paste: Support for copying and pasting text from your device to the VNC client. Note that server-to-client copy & paste works automatically for text selected in editable text fields or manually by sharing text to droidVNC-NG via Android's Share-To functionality.
-• Multiple Mouse Pointers: Display different mouse pointers for each connected client on your device.
+• Open-in-Browser Access: The app serves its own HTML5 viewer (noVNC) over your local WiFi network. Scan the on-screen QR code or open the displayed URL (`http://<ip>:5800/`) in any browser.
+• Strict LAN Isolation: Binds exclusively to your active WiFi interface and rejects off-subnet peers fail-closed. No cloud servers, no accounts, no USB/adb, no internet exposure paths.
+• Mandatory Password Protection: Every VNC and audio connection requires the password you set on the device.
 
-<b>🌴 Comfort Features</b>
+<b>💻 Full Remote Control & Audio</b>
 
-• Web Browser Access: Control your device’s shared screen directly from a web browser, without needing a separate VNC client.
-• Auto-Discovery: droidVNC-NG uses Zeroconf/Bonjour for easy discovery by native clients.
+• Screen & Input: Live screen capture (Android MediaProjection) with optional server-side scaling, plus remote mouse, keyboard, touch, clipboard sharing, and customizable keyboard shortcuts (Home, Back, Recents, Power, Volume) via AccessibilityService — no root required.
+• Device Audio Streaming (Android 10+): Streams playback audio to your browser over an authenticated WebSocket with a 4-mode output selector (mute / phone / both / client) to optionally silence the phone speaker while connected. On Android 7–9, audio controls stay hidden and device audio is left untouched.
+• On-Device Activity Log: See active connections and any refused/blocked attempts right in the app.
 
-<b>🔐 Security & Configuration</b>
-
-• Password Protection: Protect your VNC connection with a password. Note that setting a password is mandatory in case you want to access the server using MacOS's built-in Screen Sharing app.
-• Custom Port Settings: Choose which port the VNC server uses for connections.
-• Startup on Boot: Automatically start the VNC service when your device boots up. On Android 11 and newer this also works with kiosk-mode launchers and lock task mode.
-• Default Configuration: Load a default configuration from a JSON file or Mobile Device Management.
-
-<b>🚀 Advanced VNC Features</b>
-
-• Reverse VNC: Allow your device to initiate the VNC connection to a client without opening ports on your router.
-• Repeater Support: Connect to a repeater that supports UltraVNC-style Mode-2 for more flexible networking.
-
-
-Please note that more features are still being added to droidVNC-NG. Please report any issues and feature requests at https://github.com/bk138/droidVNC-NG
-
+Open source (GPL-2.0-only), built on droidVNC-NG and noVNC. Source and issues: https://github.com/AskJer/Android-On-Screen

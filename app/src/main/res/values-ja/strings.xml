@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">音量−</string>
     <string name="main_activity_settings_chord_rotate">画面回転</string>
     <string name="main_activity_settings_chord_conflict">%1$s は既に別のアクションに割り当てられています</string>
-    <string name="main_activity_about">このアプリはAndroid-On-Screen %1$sです。 Android-On-Screenにはさらに多くの機能が追加されています。問題や機能要望は https://github.com/bk138/Android-On-Screen/issues で報告できます。</string>
+    <string name="main_activity_about">このアプリはAndroid-On-Screen %1$sです。 Android-On-Screenにはさらに多くの機能が追加されています。問題や機能要望は https://github.com/AskJer/Android-On-Screen/issues で報告できます。</string>
     <string name="main_activity_survey_button">フィードバックを提供する</string>
     <string name="main_activity_background_usage_restricted_title">バックグラウンド使用が制限中</string>
     <string name="main_activity_background_usage_restricted_message">Android-On-Screen のバックグラウンド使用が無効になっている間、サーバーは実行できません。アプリのバッテリー設定でバックグラウンド使用を有効にして、もう一度お試しください。</string>

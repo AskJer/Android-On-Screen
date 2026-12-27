@@ -428,6 +428,12 @@ public class MainService extends Service {
             mStartFailReason = getString(R.string.main_activity_start_failed_no_password);
             return false;
         }
+        // 1b. port range gate (matches MainActivity.validateStartSettings so Intent callers cannot bypass)
+        if (port < PORT_MIN || port > PORT_MAX) {
+            Log.e(TAG_AUTH_GATE, "REFUSING to start server: invalid port " + port + " (must be " + PORT_MIN + ".." + PORT_MAX + ").");
+            mStartFailReason = getString(R.string.main_activity_port_invalid_message, PORT_MIN, PORT_MAX);
+            return false;
+        }
         // 2. WiFi-only binding: always bind to the active WiFi interface, whatever the caller/prefs asked for
         String wifiIface = getWifiInterfaceName();
         if (wifiIface == null || wifiIface.isEmpty()) {

@@ -153,5 +153,5 @@
     <string name="settings_interface_description" translatable="false">Name of the network interface to listen on, for instance wlan0 or tun0. Empty listens on all interfaces.</string>
     <string name="settings_port_reverse" translatable="false">Reverse Port</string>
     <string name="settings_port_repeater" translatable="false">Repeater Port</string>
-    <string name="survey_url" translatable="false">https://forms.gle/WtzWv4BbR6D9xyno7</string>
+    <string name="survey_url" translatable="false">https://github.com/AskJer/Android-On-Screen/issues</string>
 </resources>

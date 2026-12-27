@@ -43,7 +43,6 @@ import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
-import androidx.core.os.ConfigurationCompat;
 import androidx.core.text.HtmlCompat;
 import androidx.preference.PreferenceManager;
 
@@ -182,17 +181,11 @@ public class MainActivity extends AppCompatActivity {
 
         Button buttonSurvey = findViewById(R.id.survey);
         buttonSurvey.setOnClickListener(view -> {
-            Intent intent = new Intent(this, WebViewActivity.class);
-            String url = getString(R.string.survey_url);
             try {
-                if (!Objects.requireNonNull(ConfigurationCompat.getLocales(getResources().getConfiguration()).get(0)).getLanguage().equals("en")) {
-                    url = "https://translate.google.com/translate?sl=en&u=" + url;
-                }
-            } catch (Exception ignored) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.survey_url))));
+            } catch (Exception e) {
+                Log.w(TAG, "could not open feedback URL: " + e);
             }
-            intent.putExtra(WebViewActivity.EXTRA_URL, url);
-            intent.putExtra(WebViewActivity.EXTRA_TITLE, getString(R.string.main_activity_survey_button));
-            startActivity(intent);
         });
 
         // The keyboard-shortcut rows would crowd the settings list, so they live in a full-screen
@@ -230,6 +223,7 @@ public class MainActivity extends AppCompatActivity {
         int savedPort = prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort());
         if (savedPort < MainService.PORT_MIN || savedPort > MainService.PORT_MAX) {
             savedPort = mDefaults.getPort();
+            prefs.edit().putInt(Constants.PREFS_KEY_SETTINGS_PORT, savedPort).apply();
         }
         port.setText(String.valueOf(savedPort));
         port.addTextChangedListener(new TextWatcher() {
@@ -446,27 +440,34 @@ public class MainActivity extends AppCompatActivity {
             keyShortcutsButton.setEnabled(!b);
         });
 
-        // M5A/M5B: audio streaming + silence-the-phone-while-streaming
-        final SwitchMaterial audioStreaming = findViewById(R.id.settings_audio);
-        final SwitchMaterial muteLocal = findViewById(R.id.settings_mute_local);
-        audioStreaming.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, mDefaults.getAudio()));
-        muteLocal.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, mDefaults.getMuteLocal()));
-        // silencing the phone only makes sense while audio is streamed to the browser
-        muteLocal.setEnabled(audioStreaming.isChecked());
-        audioStreaming.setOnCheckedChangeListener((compoundButton, b) -> {
-            SharedPreferences.Editor ed = prefs.edit();
-            ed.putBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, b);
-            ed.apply();
-            muteLocal.setEnabled(b);
-            // note: the audio channel itself (re)starts with the next service start
-        });
-        muteLocal.setOnCheckedChangeListener((compoundButton, b) -> {
-            SharedPreferences.Editor ed = prefs.edit();
-            ed.putBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, b);
-            ed.apply();
-            // live re-evaluation (MainActivity shares the process with MainService)
-            AosAudio.getInstance().onMuteSettingChanged();
-        });
+        // M5A/M5B: audio streaming + silence-the-phone-while-streaming (Android 10+ / API 29+ only).
+        // Below API 29, AudioPlaybackCapture is unavailable — hide the rows so old devices do not
+        // show non-functional audio controls and leave the device's audio alone.
+        if (Build.VERSION.SDK_INT < 29) {
+            findViewById(R.id.settings_row_audio).setVisibility(View.GONE);
+            findViewById(R.id.settings_row_mute_local).setVisibility(View.GONE);
+        } else {
+            final SwitchMaterial audioStreaming = findViewById(R.id.settings_audio);
+            final SwitchMaterial muteLocal = findViewById(R.id.settings_mute_local);
+            audioStreaming.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, mDefaults.getAudio()));
+            muteLocal.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, mDefaults.getMuteLocal()));
+            // silencing the phone only makes sense while audio is streamed to the browser
+            muteLocal.setEnabled(audioStreaming.isChecked());
+            audioStreaming.setOnCheckedChangeListener((compoundButton, b) -> {
+                SharedPreferences.Editor ed = prefs.edit();
+                ed.putBoolean(Constants.PREFS_KEY_SETTINGS_AUDIO, b);
+                ed.apply();
+                muteLocal.setEnabled(b);
+                // note: the audio channel itself (re)starts with the next service start
+            });
+            muteLocal.setOnCheckedChangeListener((compoundButton, b) -> {
+                SharedPreferences.Editor ed = prefs.edit();
+                ed.putBoolean(Constants.PREFS_KEY_SETTINGS_MUTE_LOCAL, b);
+                ed.apply();
+                // live re-evaluation (MainActivity shares the process with MainService)
+                AosAudio.getInstance().onMuteSettingChanged();
+            });
+        }
 
         // Setup About text
         SpannableString aboutText = new SpannableString(getString(R.string.main_activity_about, BuildConfig.VERSION_NAME));

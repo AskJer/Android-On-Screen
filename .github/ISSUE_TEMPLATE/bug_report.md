@@ -1,35 +1,32 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Report a bug in Android-On-Screen
 title: ''
 labels: bug
 assignees: ''
 
 ---
 
-If you'd like to put out an incentive for fixing this bug, you can do so at https://issuehunt.io/r/bk138/droidVNC-NG
-
 **Describe the bug**
 <!-- A clear and concise description of what the bug is. -->
 
 **To Reproduce**
 <!-- Steps to reproduce the behavior:
-1. Done this.
-2. Done that.
-3. Done nothing. 
+1. Start Android-On-Screen on the Android device.
+2. Open the connect URL in a browser.
+3. ...
 -->
 
 **Expected Behavior**
 <!-- A clear and concise description of what you expected to happen. -->
 
-**Logs/Backtraces**
-<!-- If applicable, add log output and/or debugger backtraces to help explain your problem. -->
+**Logs / Screenshots**
+<!-- If applicable, add `AOS-*` logcat output, browser console logs, or screenshots. -->
 
 **Your environment (please complete the following information):**
- - droidVNC-NG version:
- - Android version:
- - Client-side OS and version:
- - VNC client and version:
+- Android-On-Screen version:
+- Android device & Android version:
+- Browser & OS (e.g., Chrome on Linux, Safari on macOS):
 
 **Additional context**
 <!-- Add any other context about the problem here. -->

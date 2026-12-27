@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">خفض مستوى الصوت</string>
     <string name="main_activity_settings_chord_rotate">تدوير الشاشة</string>
     <string name="main_activity_settings_chord_conflict">‏%1$s معيّن بالفعل لإجراء آخر</string>
-    <string name="main_activity_about">هذا هو Android-On-Screen %1$s. يرجى ملاحظة أن المزيد من الميزات لا تزال تُضاف إلى Android-On-Screen. يمكنك الإبلاغ عن أي مشاكل وطلبات الميزات على https://github.com/bk138/Android-On-Screen/issues</string>
+    <string name="main_activity_about">هذا هو Android-On-Screen %1$s. يرجى ملاحظة أن المزيد من الميزات لا تزال تُضاف إلى Android-On-Screen. يمكنك الإبلاغ عن أي مشاكل وطلبات الميزات على https://github.com/AskJer/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">قدم تعليقاتك</string>
     <string name="main_activity_background_usage_restricted_title">الاستخدام في الخلفية مقيّد</string>
     <string name="main_activity_background_usage_restricted_message">لا يمكن تشغيل الخادم أثناء تعطيل الاستخدام في الخلفية لتطبيق Android-On-Screen. فعِّل الاستخدام في الخلفية من إعدادات البطارية الخاصة بالتطبيق وحاول مرة أخرى.</string>

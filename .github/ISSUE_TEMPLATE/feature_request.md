@@ -1,25 +1,22 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest an idea for Android-On-Screen
 title: ''
 labels: enhancement
 assignees: ''
 
 ---
 
-If you'd like to put out an incentive for implementing this feature, you can do so at https://issuehunt.io/r/bk138/droidVNC-NG
-
 **Is your feature request related to a problem? Please describe.**
-<!-- A clear and concise description of what the problem is. Ex. I'm always frustrated when [...] -->
+<!-- A clear and concise description of what the problem is. -->
 
 **Describe the solution you'd like**
-<!--A clear and concise description of what you want to happen.-->
+<!-- A clear and concise description of what you want to happen. Note: Android-On-Screen is strictly LAN-only and browser-only (no cloud, no USB/adb, no client app install). -->
 
 **Describe alternatives you've considered**
-<!--A clear and concise description of any alternative solutions or features you've considered.-->
+<!-- A clear and concise description of any alternative solutions or features you've considered. -->
 
 **Your environment (please complete the following information):**
- - droidVNC-NG version:
- - Android version:
- - Client-side OS and version:
- - VNC client and version:
+- Android-On-Screen version:
+- Android device & Android version:
+- Browser & OS:

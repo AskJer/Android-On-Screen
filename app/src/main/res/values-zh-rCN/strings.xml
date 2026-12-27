@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">减小音量</string>
     <string name="main_activity_settings_chord_rotate">旋转屏幕</string>
     <string name="main_activity_settings_chord_conflict">%1$s 已分配给其他操作</string>
-    <string name="main_activity_about">这是Android-On-Screen%1$s。请注意，更多功能仍在添加到Android-On-Screen中。请报告任何问题和功能请求 https://github.com/bk138/Android-On-Screen/issues</string>
+    <string name="main_activity_about">这是Android-On-Screen%1$s。请注意，更多功能仍在添加到Android-On-Screen中。请报告任何问题和功能请求 https://github.com/AskJer/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">提供反馈</string>
     <string name="main_activity_background_usage_restricted_title">后台使用受限制</string>
     <string name="main_activity_background_usage_restricted_message">在 Android-On-Screen 的后台使用被停用期间，服务器无法运行。请在应用的电池设置中启用后台使用后重试。</string>

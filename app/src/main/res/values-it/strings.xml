@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">Volume giù</string>
     <string name="main_activity_settings_chord_rotate">Ruota</string>
     <string name="main_activity_settings_chord_conflict">%1$s è già assegnato a un\'altra azione</string>
-    <string name="main_activity_about">Stai utilizzando Android-On-Screen %1$s. Sono in corso di sviluppo ulteriori funzionalità, problemi e feature requests possono essere segnalati sulla pagina https://github.com/bk138/Android-On-Screen/issues</string>
+    <string name="main_activity_about">Stai utilizzando Android-On-Screen %1$s. Sono in corso di sviluppo ulteriori funzionalità, problemi e feature requests possono essere segnalati sulla pagina https://github.com/AskJer/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">Fornisci Feedback</string>
     <string name="main_activity_background_usage_restricted_title">Utilizzo in background limitato</string>
     <string name="main_activity_background_usage_restricted_message">Il server non può essere eseguito mentre l\'utilizzo in background di Android-On-Screen è disattivato. Attivi l\'utilizzo in background nelle impostazioni della batteria dell\'app e riprovi.</string>

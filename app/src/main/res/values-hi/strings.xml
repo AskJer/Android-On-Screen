@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">वॉल्यूम घटाएँ</string>
     <string name="main_activity_settings_chord_rotate">घुमाएँ</string>
     <string name="main_activity_settings_chord_conflict">%1$s पहले से ही किसी अन्य क्रिया को सौंपा गया है</string>
-    <string name="main_activity_about">यह Android-On-Screen %1$s है। कृपया ध्यान दें कि इसमें और विशेषताएँ जोड़ी जा रही हैं। आप किसी भी समस्या या फीचर रिक्वेस्ट की रिपोर्ट https://github.com/bk138/Android-On-Screen/issues पर कर सकते हैं।</string>
+    <string name="main_activity_about">यह Android-On-Screen %1$s है। कृपया ध्यान दें कि इसमें और विशेषताएँ जोड़ी जा रही हैं। आप किसी भी समस्या या फीचर रिक्वेस्ट की रिपोर्ट https://github.com/AskJer/Android-On-Screen/issues पर कर सकते हैं।</string>
     <string name="main_activity_survey_button">प्रतिक्रिया दें</string>
     <string name="main_activity_background_usage_restricted_title">बैकग्राउंड उपयोग प्रतिबंधित</string>
     <string name="main_activity_background_usage_restricted_message">जब तक Android-On-Screen का बैकग्राउंड उपयोग बंद है, सर्वर नहीं चल सकता। ऐप की बैटरी सेटिंग में बैकग्राउंड उपयोग चालू करें और फिर से कोशिश करें।</string>

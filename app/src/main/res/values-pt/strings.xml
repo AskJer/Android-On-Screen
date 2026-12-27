@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">Diminuir volume</string>
     <string name="main_activity_settings_chord_rotate">Rodar</string>
     <string name="main_activity_settings_chord_conflict">%1$s já está atribuído a outra ação</string>
-    <string name="main_activity_about">Aqui é Android-On-Screen %1$s. Observe que mais recursos ainda estão sendo adicionados ao Android-On-Screen. Relate quaisquer problemas e solicitações de recursos em https://github.com/bk138/Android-On-Screen/issues</string>
+    <string name="main_activity_about">Aqui é Android-On-Screen %1$s. Observe que mais recursos ainda estão sendo adicionados ao Android-On-Screen. Relate quaisquer problemas e solicitações de recursos em https://github.com/AskJer/Android-On-Screen/issues</string>
     <string name="main_activity_survey_button">Fornecer Feedback</string>
     <string name="main_activity_background_usage_restricted_title">Uso em segundo plano restrito</string>
     <string name="main_activity_background_usage_restricted_message">O servidor não pode ser executado enquanto o uso em segundo plano do Android-On-Screen estiver desativado. Ative o uso em segundo plano nas configurações de bateria do app e tente novamente.</string>

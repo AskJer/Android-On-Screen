@@ -45,7 +45,7 @@
     <string name="main_activity_settings_chord_volume_down">Leiser</string>
     <string name="main_activity_settings_chord_rotate">Drehen</string>
     <string name="main_activity_settings_chord_conflict">%1$s ist bereits einer anderen Aktion zugewiesen</string>
-    <string name="main_activity_about">Dies ist Android-On-Screen %1$s. Bitte beachten Sie, dass zu Android-On-Screen noch weitere Funktionen hinzugefügt werden. Sie können Probleme und Funktionswünsche unter https://github.com/bk138/Android-On-Screen/issues melden.</string>
+    <string name="main_activity_about">Dies ist Android-On-Screen %1$s. Bitte beachten Sie, dass zu Android-On-Screen noch weitere Funktionen hinzugefügt werden. Sie können Probleme und Funktionswünsche unter https://github.com/AskJer/Android-On-Screen/issues melden.</string>
     <string name="main_activity_survey_button">Feedback Geben</string>
     <string name="main_activity_background_usage_restricted_title">Hintergrundnutzung eingeschränkt</string>
     <string name="main_activity_background_usage_restricted_message">Der Server kann nicht laufen, solange die Hintergrundnutzung für Android-On-Screen deaktiviert ist. Aktivieren Sie die Hintergrundnutzung in den Akku-Einstellungen der App und versuchen Sie es erneut.</string>

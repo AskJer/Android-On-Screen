@@ -1,1 +1,1 @@
-VNC server app that does not require root privileges.
+Remote-control your Android device from any web browser on your local WiFi network.
