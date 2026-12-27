@@ -348,21 +348,53 @@ async function main() {
 		record('T3', 'wrong password rejected', true, `connection dropped as expected (${e.message})`);
 	}
 
-	// -- T8: built-in noVNC HTTP page -----------------------------------------
-	await new Promise((resolve) => {
-		const req = http.get({ host: HOST, port: HTTP_PORT, path: '/vnc.html', timeout: 10000 }, (res) => {
-			let body = '';
-			res.on('data', (c) => { body += c; if (body.length > 200000) res.destroy(); });
+	// -- T8: built-in noVNC HTTP page + concurrent asset burst ----------------
+	// A real browser opens 6-12 parallel connections for vnc.html, base.css,
+	// JS modules, and icons. Test a concurrent burst and verify complete
+	// (untruncated, res.complete === true) responses — catching regressions
+	// like libvncserver's old single-httpSock reset and Android 7's FIN_WAIT_1
+	// orphan truncation at ~13 KB.
+	const httpBurstPaths = [
+		'/',
+		'/vnc.html',
+		'/app/styles/base.css',
+		'/app/error-handler.js',
+		'/app/aos-audio.js',
+		'/app/ui.js',
+		'/core/rfb.js',
+	];
+	const httpFetch = (p) => new Promise((resolve) => {
+		let settled = false;
+		const done = (r) => { if (!settled) { settled = true; resolve(r); } };
+		const req = http.get({ host: HOST, port: HTTP_PORT, path: p, timeout: 10000 }, (res) => {
+			const chunks = [];
+			res.on('data', (c) => chunks.push(c));
+			res.on('aborted', () => done({ path: p, ok: false, detail: 'aborted' }));
+			res.on('error', (e) => done({ path: p, ok: false, detail: 'res:' + e.message }));
 			res.on('end', () => {
-				record('T8', 'noVNC page served over HTTP',
-					res.statusCode === 200 && /noVNC|RFB/i.test(body),
-					`HTTP ${res.statusCode}, ${body.length} bytes, content-check ${/noVNC|RFB/i.test(body) ? 'ok' : 'missing'}`);
-				resolve();
+				const buf = Buffer.concat(chunks);
+				const cl = res.headers['content-length'] ? parseInt(res.headers['content-length'], 10) : null;
+				const lenOk = cl === null || buf.length === cl;
+				const htmlOk = p !== '/vnc.html' || (/noVNC|RFB/i.test(buf.toString('utf8')) && /<\/html>/i.test(buf.toString('utf8')));
+				const ok = res.statusCode === 200 && res.complete && lenOk && htmlOk && buf.length > 0;
+				done({
+					path: p,
+					ok,
+					detail: `HTTP ${res.statusCode}, ${buf.length}${cl !== null ? '/' + cl : ''}B, complete=${res.complete}`,
+				});
 			});
 		});
-		req.on('timeout', () => { req.destroy(); record('T8', 'noVNC page served over HTTP', false, 'timeout'); resolve(); });
-		req.on('error', (e) => { record('T8', 'noVNC page served over HTTP', false, e.message); resolve(); });
+		req.on('timeout', () => { req.destroy(); done({ path: p, ok: false, detail: 'timeout' }); });
+		req.on('error', (e) => done({ path: p, ok: false, detail: e.message }));
 	});
+	const burstResults = await Promise.all(httpBurstPaths.map(httpFetch));
+	const burstBad = burstResults.filter((r) => !r.ok);
+	const vncRes = burstResults.find((r) => r.path === '/vnc.html');
+	record('T8', 'noVNC HTTP page + concurrent assets',
+		burstBad.length === 0,
+		burstBad.length === 0
+			? `${burstResults.length}/${burstResults.length} ok (vnc.html: ${vncRes.detail})`
+			: `${burstBad.length}/${burstResults.length} failed: ${burstBad.map((b) => b.path + '=' + b.detail).join('; ')}`);
 
 	// -- T10/T10b: audio WebSocket channel (VNC port + 1) ---------------------
 	await t10AudioWs();

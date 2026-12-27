@@ -644,18 +644,34 @@ listenerRun(void *data)
 	   readable forever while accept() always fails, which would spin this
 	   loop. rfbRequestListenRebind() swaps in fresh listeners when the
 	   interface returns. */
-	if(rfbListenSocketIsListening(screen->listenSock))
+	int max_fd = screen->maxFd;
+	if(rfbListenSocketIsListening(screen->listenSock)) {
 	  FD_SET(screen->listenSock, &listen_fds);
-	if(rfbListenSocketIsListening(screen->listen6Sock))
+	  max_fd = rfbMax(max_fd, (int)screen->listenSock);
+	}
+	if(rfbListenSocketIsListening(screen->listen6Sock)) {
 	  FD_SET(screen->listen6Sock, &listen_fds);
+	  max_fd = rfbMax(max_fd, (int)screen->listen6Sock);
+	}
+	/* Also wake immediately on incoming HTTP (noVNC) connections rather than
+	   waiting for select_timeout_usec between every asset burst. */
+	if(screen->httpDir && rfbListenSocketIsListening(screen->httpListenSock)) {
+	  FD_SET(screen->httpListenSock, &listen_fds);
+	  max_fd = rfbMax(max_fd, (int)screen->httpListenSock);
+	}
+	if(screen->httpDir && rfbListenSocketIsListening(screen->httpListen6Sock)) {
+	  FD_SET(screen->httpListen6Sock, &listen_fds);
+	  max_fd = rfbMax(max_fd, (int)screen->httpListen6Sock);
+	}
 #ifndef WIN32
 	FD_SET(screen->pipe_notify_listener_thread[0], &listen_fds);
 	screen->maxFd = rfbMax(screen->maxFd, screen->pipe_notify_listener_thread[0]);
+	max_fd = rfbMax(max_fd, screen->pipe_notify_listener_thread[0]);
 #endif
 
         tv.tv_sec = 0;
 	tv.tv_usec = screen->select_timeout_usec;
-        if (select(screen->maxFd+1, &listen_fds, NULL, NULL, &tv) == -1) {
+        if (select(max_fd+1, &listen_fds, NULL, NULL, &tv) == -1) {
             if (errno == EINTR || errno == EAGAIN)
                 continue; /* interrupted by a signal: benign, retry */
             rfbLogPerror("listenerRun: error in select");
