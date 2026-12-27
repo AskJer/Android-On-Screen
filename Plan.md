@@ -246,12 +246,22 @@ and ship complete corresponding source.
       "Connection activity" list under the connections section. Verified on-device: connect and
       disconnect entries from the Node test suite visible in a screencap.
 
-### M3 — Multi-device friendliness `[~]` — three-device test env live 2026-12-25
+### M3 — Multi-device friendliness `[~]` — five-device test env live 2026-12-27
 - [x] Verify two devices on one LAN with distinct URLs from one browser — **superseded by a
       three-device env** (Blackview BV5500Pro A9 @ 192.168.0.70, LG Stylo 6 A10 @ 192.168.0.64,
       LG X210 A7 @ 192.168.0.188). Each serves its own URL (HTTP 200 + connect card confirmed
       by screencap on all three) and passes the Node suite (2026-12-26 re-run: A10 10/10,
-      A7/A9 9/10).
+      A7/A9 9/10). Fleet expanded to **five devices 2026-12-27** (owner joined the two
+      Motorolas to the host WiFi; mobile data off). Test VNC password on all five: `q`
+      (owner-set 2026-12-27, was `aos-test-123`):
+
+      | Nick | Model | Serial | Android | WiFi IP | Intent API access key |
+      |------|-------|--------|---------|---------|-----------------------|
+      | A9 | Blackview BV5500Pro | E535E1ZM03192668 | 9 (API 28) | 192.168.0.70 | a2e56ae05aec43bb8107c831309f8bee |
+      | A10 | LG Stylo 6 | LMQ730C6IFYT9X4PXK | 10 (API 29) | 192.168.0.64 | ecbe8dcd824c4b8581ce1680de283fd8 |
+      | A7 | LG X210 (Aristo 2) | LMX210G7996ce90 | 7.1.2 (API 25) | 192.168.0.188 | 4311f0fb589743da83276d5e671e1cd6 |
+      | M35 | moto g 5G 2024 | ZA223F9B62 | 15 (API 35) | 192.168.0.164 | ca6bf2e6cc5a41c59da0c53e818f327f |
+      | M34 | moto g play 2024 | ZY22KQWW6T | 14 (API 34) | 192.168.0.66 | bd9c43833eae431d8d9a96ae80b5db92 |
 - [x] Optional: per-device friendly name in browser tab title / noVNC page title —
       done 2026-12-26: `<title>` in `vnc.html` and `PAGE_TITLE` in `ui.js` rebranded to
       "Android-On-Screen"; on connect ui.js already prepends the desktop name (device model),
@@ -272,8 +282,11 @@ and ship complete corresponding source.
       — Android side verified 2026-12-25 and re-verified 2026-12-26 on A7 (LG X210), A9
       (Blackview BV5500Pro) and A10 (LG Stylo 6): A10 10/10 (the AudioRecord state=0
       follow-up is closed by the RECORD_AUDIO fix d4897e8), A7/A9 9/10 (T10 audio
-      expected-fail below API 29). Browser matrix still needs an owner pass — see the
-      manual acceptance checklist below.
+      expected-fail below API 29). Re-verified again 2026-12-27 on the five-device fleet with
+      the Priority 2 build (`4cce578`): A10 11/11, moto g 5G 2024 11/11, moto g play 2024
+      11/11, A9 10/11 and A7 effectively all-pass (T10 expected-fail below API 29; one
+      transient T8 ECONNRESET passed on the in-suite retry). Browser matrix still needs an
+      owner pass — see the manual acceptance checklist below.
 - [x] M4 hardening sprint (C1–C12, 2026-12-27): all security/stability findings from the
       review closed — vendored noVNC/libvncserver in-tree (`7ee8b49`), audio-WS WiFi bind +
       fail-closed LanGuard peer filter (`dd12da7`), nonce/SHA-256 challenge-response auth
@@ -282,10 +295,23 @@ and ship complete corresponding source.
       reporting (`924b45c`), RECORD_AUDIO per-flow guard (`0dd39dc`), JVM + Node test
       coverage incl. T10/T10b (`24ceded`), conditional release signing (`19dcc53`), mDNS
       removal (`e73234f`), Plan/docs closure (this commit). 72/72 JVM tests green.
+- [x] Priority 2 — UI hardening & cleanup sprint (2026-12-27, `4cce578`): WAN outbound UI
+      removed (reverse/repeater buttons + their dialogs gone from MainActivity and the
+      layout; MainService still refuses both actions at the chokepoint and now answers
+      those intents with EXTRA_REQUEST_ID + success=false + EXTRA_ERROR_REASON so external
+      callers never hang); UI-side mandatory start gates (empty password → inline error +
+      focus + dialog; port enforced 1100–65534 so the derived HTTP/audio ports stay valid —
+      no more silent −1 "inbound disabled" saves, legacy <0 normalizes to the default port
+      on display); MainService refusal reasons (no password / no WiFi / peer-filter / bind /
+      already-running) broadcast via EXTRA_ERROR_REASON and shown in a dialog instead of
+      failing silently; interface spinner replaced by a read-only "WiFi (LAN-only)" display;
+      audio switch disabled while the server is running; 15 dead WAN strings removed from
+      the default locale + 16 translations (239 entries). Verified: 72/72 JVM green and the
+      five-device suite on the new build (results in the changelog below).
 
 #### M4 manual acceptance checklist (owner pass, once per browser)
 
-Run on the target browser against the A10 (192.168.0.64, password `aos-test-123`):
+Run on the target browser against the A10 (192.168.0.64, password `q`):
 
 1. **Connect** — open `http://192.168.0.64:5800/` → redirects to vnc.html, autoconnects,
    password prompt appears; wrong password is refused; correct password connects and the
@@ -656,3 +682,22 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   document: Q5 accepted, Q6/TLS accepted for v1.0 and deferred, Q8 accepted, vendoring done,
   M5 closed IP+QR-only. Manual browser-matrix acceptance checklist added to the M4 section —
   the remaining step before v1.0.0 is the owner's browser pass + 4-mode audio click pass.
+- **2026-12-27** — **Priority 2 — UI hardening & cleanup sprint (`4cce578`), five-device fleet
+  re-verified.** WAN outbound UI removed, UI-side mandatory password/port start gates added,
+  MainService refusal reasons surfaced to the UI (EXTRA_ERROR_REASON dialogs), interface
+  spinner → read-only "WiFi (LAN-only)", audio switch disabled while running, 239 dead WAN
+  string entries removed across 17 locales (details in the M4 bullet above). Fleet expanded
+  to five devices with a serial/IP/access-key table added to M3 — the two Motorolas are new
+  to the suite and both passed 11/11 on their first run. Owner set the VNC password to `q`
+  on all five devices (was `aos-test-123`; acceptance-checklist reference updated). Suite on
+  the new build: A10 **11/11**, moto g 5G 2024 **11/11**, moto g play 2024 **11/11**, A9
+  **10/11** (T10 expected-fail, API 28), A7 effectively all-pass (T10 expected-fail, API 25;
+  T8's first-connection ECONNRESET is an A7 quirk that reproduces before and after a reboot
+  and passes on the in-suite retry). **A7 logcat definitively diagnosed and written off:**
+  logd runs but creates no log sockets at all (`/dev/socket/` contains no logdw/logdr
+  entries, logcat exits 0 with no output; pre-reboot the stale socket also drew avc denials
+  `comm="logcat" tcontext=u:r:adbd:s0 tclass=unix_stream_socket`). A reboot (owner-approved)
+  does not repair it and the production build blocks root — crash monitoring there stays
+  `dumpsys dropbox --print data_app_crash` + `files/crash-log.txt` (both clean today). Bonus
+  from the reboot: A7's a11y grant auto-bound at boot and ACTION_START brought the server up
+  with zero taps; the post-reboot suite re-run confirms the same baseline.
