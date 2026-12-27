@@ -9,6 +9,13 @@
  * binary frames of 16-bit stereo PCM @ 48 kHz (~20 ms chunks), and plays
  * them through the Web Audio API with a small jitter buffer.
  *
+ * Session gating (M4): the WebSocket is only opened once ui.js fires
+ * "aos:vnc-connected" (carrying the VNC password) and is torn down on
+ * "aos:vnc-disconnected" — no audio traffic without a live VNC session.
+ * The server then issues a nonce challenge which we answer with
+ * SHA-256(nonce + ":" + password) (pure-JS SHA-256 below; crypto.subtle is
+ * unavailable on plain-http origins), before any hello/PCM/command flows.
+ *
  * Output selector (bottom-right, 4 segments): where the audio goes —
  *   mute   : nowhere        (phone silenced, browser silent)
  *   phone  : device only    (phone live, browser silent)
@@ -40,13 +47,86 @@
     var vncPort = parseInt(params.get("port"), 10);
     if (!vncPort) {
         // droidVNC-NG convention: the built-in HTTP server listens on RFB port - 100
-        // (RFB 5900 -> HTTP 5800), so invert to recover the VNC port.
-        var httpPort = parseInt(window.location.port, 10) || (80 - 100);
+        // (RFB 5900 -> HTTP 5800), so invert to recover the VNC port. On default
+        // ports location.port is "" — fall back to the protocol default, not NaN.
+        var httpPort = parseInt(window.location.port, 10);
+        if (!httpPort) httpPort = (window.location.protocol === "https:" ? 443 : 80);
         vncPort = httpPort + 100;
     }
     var wsPort = vncPort + 1;
-    var wsUrl = "ws://" + host + ":" + wsPort + "/";
+    // IPv6 literals must be bracketed in a URL (fe80::1 -> [fe80::1])
+    var wsHost = host.indexOf(":") >= 0 && host.charAt(0) !== "[" ? "[" + host + "]" : host;
+    var wsUrl = "ws://" + wsHost + ":" + wsPort + "/";
     log("page host=" + host + " vncPort=" + vncPort + " -> audio ws " + wsUrl);
+
+    /* ---- SHA-256 (pure JS, no deps) ------------------------------------------
+     * crypto.subtle is undefined on plain-http:// origins (secure-context only),
+     * and this page is served over http on the LAN — so implement SHA-256 here.
+     * Input: UTF-8 string; output: lowercase hex digest. Standard FIPS 180-4.
+     */
+    var SHA_K = new Uint32Array([
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+        0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+        0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ]);
+
+    function sha256Hex(text) {
+        var bytes = new TextEncoder().encode(text); // UTF-8
+        var len = bytes.length;
+        var padded = ((((len + 8) >> 6) + 1) << 6); // len + 1 + pad + 8, mult of 64
+        var buf = new Uint8Array(padded);
+        buf.set(bytes);
+        buf[len] = 0x80;
+        var dv = new DataView(buf.buffer);
+        var bitLenHi = Math.floor(len / 0x20000000); // len*8 high word (len < 2^32)
+        var bitLenLo = (len << 3) >>> 0;             // len*8 low word
+        dv.setUint32(padded - 8, bitLenHi);
+        dv.setUint32(padded - 4, bitLenLo);
+        var H = new Uint32Array([
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        ]);
+        var w = new Uint32Array(64);
+        var i, off;
+        for (off = 0; off < padded; off += 64) {
+            for (i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+            for (i = 16; i < 64; i++) {
+                var x = w[i - 15], y = w[i - 2];
+                var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+                var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+                w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+            }
+            var a = H[0], b = H[1], c = H[2], d = H[3];
+            var e = H[4], f = H[5], g = H[6], h = H[7];
+            for (i = 0; i < 64; i++) {
+                var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+                var ch = (e & f) ^ (~e & g);
+                var t1 = (h + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+                var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+                var maj = (a & b) ^ (a & c) ^ (b & c);
+                var t2 = (S0 + maj) >>> 0;
+                h = g; g = f; f = e;
+                e = (d + t1) >>> 0;
+                d = c; c = b; b = a;
+                a = (t1 + t2) >>> 0;
+            }
+            H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+            H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+            H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+            H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+        }
+        var out = "";
+        for (i = 0; i < 8; i++) out += ("00000000" + H[i].toString(16)).slice(-8);
+        return out;
+    }
 
     /* ---- status badge ---- */
     var badge = document.createElement("div");
@@ -63,7 +143,7 @@
         if (!badge.parentNode) document.body.appendChild(badge);
     }
     ensureBadge();
-    setBadge("connecting…", "#fc4");
+    setBadge("waiting for VNC session", "#888");
 
     /* ---- audio output selector (M5B+) ---- */
     var MODES = ["mute", "phone", "both", "client"];
@@ -76,7 +156,7 @@
     var STORE_KEY = "aos-audio-mode-" + host;
     var mode = null;           // null = not chosen yet (inferred from device state)
     var clientAudible = true;  // browser playback gate (master gain)
-    var pendingMuteCmd = null; // device-mute command to flush once the WS opens
+    var pendingMuteCmd = null; // device-mute command to flush once authenticated
     var phoneMuted = null;     // null = unknown until the device tells us
     var segBtns = {};
 
@@ -127,12 +207,13 @@
         if (gainNode) gainNode.gain.value = clientAudible ? 1 : 0;
     }
     function sendMuteCmd(on) {
-        if (ws && ws.readyState === 1) {
+        if (ws && ws.readyState === 1 && authenticated) {
             log("sending mute cmd", { cmd: "mute", on: on });
             ws.send(JSON.stringify({ cmd: "mute", on: on }));
         } else {
-            pendingMuteCmd = on; // flushed on WS open; the device also
-                                 // broadcasts its state to everyone on join
+            pendingMuteCmd = on; // flushed after auth (first post-auth text
+                                 // frame); the device also broadcasts its
+                                 // state to everyone on join
         }
     }
     /*
@@ -172,6 +253,8 @@
     var gainNode = null;       // master gain: output-selector browser-side gate
     var format = null;         // {sampleRate, channels, bits}
     var ws = null;
+    var vncPassword = null;    // VNC password from aos:vnc-connected (M4 auth)
+    var authenticated = false; // audio WS passed the nonce challenge
     var chunks = [];           // pending AudioBuffers (jitter buffer)
     var nextStart = 0;         // AudioContext time for the next chunk
     var totalMs = 0;
@@ -284,8 +367,95 @@
     }
     setInterval(schedule, 100); // watchdog: keeps playback flowing after underruns
 
-    /* ---- WebSocket ---- */
+    /* ---- WebSocket + VNC session gating (M4) ----
+     * The audio WS exists only while a VNC session is up: ui.js fires
+     * "aos:vnc-connected" (detail: {password}) / "aos:vnc-disconnected".
+     * After the 101 the server issues a nonce challenge; we answer with
+     * SHA-256(nonce + ":" + password) and only then does hello/PCM/commands
+     * flow. Pending mute commands are deferred to the first post-auth text
+     * frame (sending them on WS open would be consumed as the auth frame).
+     */
+    var wantAudio = false;     // a VNC session is up
+    var authFailed = false;    // server rejected our digest — stop retrying
+    var reconnectTimer = null;
+
+    function stopReconnect() {
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+    }
+
+    function detachSocket() {
+        stopReconnect();
+        if (ws) {
+            var s = ws;
+            ws = null;
+            // drop handlers first so a late onclose cannot trigger a retry
+            s.onopen = s.onmessage = s.onerror = s.onclose = null;
+            try { s.close(); } catch (e) { /* already gone */ }
+        }
+        chunks = [];
+        authenticated = false;
+    }
+
+    function onVncConnected(ev) {
+        var d = (ev && ev.detail) || {};
+        if (typeof d.password === "string" && d.password !== "") {
+            vncPassword = d.password;
+        }
+        wantAudio = true;
+        authFailed = false;
+        stopReconnect();
+        if (!vncPassword) {
+            warn("aos:vnc-connected carried no password — cannot authenticate audio, staying detached");
+            setBadge("audio: no password", "#f88");
+            return;
+        }
+        if (ws && ws.readyState === 1) return; // already attached and up
+        detachSocket(); // drop any half-open or stale socket, then re-attach
+        connect();
+    }
+
+    function onVncDisconnected() {
+        wantAudio = false;
+        vncPassword = null; // never keep the password beyond the session
+        detachSocket();
+        setBadge("audio detached (no VNC session)", "#888");
+        log("VNC disconnected — audio detached");
+    }
+
+    function flushPendingMuteCmd() {
+        if (pendingMuteCmd === null) return;
+        var on = pendingMuteCmd;
+        pendingMuteCmd = null;
+        log("flushing pending mute cmd (post-auth):", on);
+        try { ws.send(JSON.stringify({ cmd: "mute", on: on })); }
+        catch (e) { warn("failed to flush pending mute cmd:", e); }
+    }
+
+    function answerAuth(nonce) {
+        if (typeof nonce !== "string" || nonce.length === 0) {
+            warn("auth_required without a usable nonce");
+            return;
+        }
+        var digest;
+        try {
+            digest = sha256Hex(nonce + ":" + vncPassword);
+        } catch (e) {
+            warn("SHA-256 failed:", e);
+            return;
+        }
+        log("answering auth challenge");
+        try {
+            ws.send(JSON.stringify({ cmd: "auth", digest: digest }));
+        } catch (e) {
+            warn("failed to send auth digest:", e);
+        }
+    }
+
     function connect() {
+        if (!vncPassword) return; // nothing to authenticate with
         try {
             ws = new WebSocket(wsUrl);
         } catch (e) {
@@ -294,23 +464,35 @@
             return;
         }
         ws.binaryType = "arraybuffer";
+        authenticated = false;
         ws.onopen = function () {
-            log("WS open");
-            setBadge("waiting for format…", "#fc4");
-            if (pendingMuteCmd !== null) {
-                var on = pendingMuteCmd;
-                pendingMuteCmd = null;
-                log("flushing pending mute cmd:", on);
-                try { ws.send(JSON.stringify({ cmd: "mute", on: on })); }
-                catch (e) { warn("failed to flush pending mute cmd:", e); }
-            }
+            log("WS open — awaiting auth challenge");
+            setBadge("authenticating…", "#fc4");
         };
         ws.onmessage = function (ev) {
             if (typeof ev.data === "string") {
                 var msg;
                 try { msg = JSON.parse(ev.data); }
                 catch (e) { warn("bad JSON from device:", ev.data); return; }
-                if (msg && msg.type === "mute") {
+                if (!msg || typeof msg !== "object") return;
+                if (msg.type === "auth_required") {
+                    answerAuth(msg.nonce);
+                    return;
+                }
+                if (msg.type === "auth_failed") {
+                    // wrong password (or server mismatch): retrying with the
+                    // same VNC password cannot help — stop and surface it
+                    authFailed = true;
+                    warn("device rejected our auth digest — audio stays off");
+                    setBadge("audio auth failed", "#f88");
+                    return;
+                }
+                if (!authenticated) {
+                    // first text frame after the auth answer: we're in (hello)
+                    authenticated = true;
+                    flushPendingMuteCmd();
+                }
+                if (msg.type === "mute") {
                     // device reports the actual phone-mute state (authoritative)
                     phoneMuted = !!msg.on;
                     if (mode === null) {
@@ -327,16 +509,24 @@
                 }
                 onFormat(msg);
             } else {
+                if (!authenticated) return; // binary pre-auth: never expected
                 onPcm(ev.data);
             }
         };
         ws.onclose = function (ev) {
             log("WS closed", ev.code, ev.reason);
-            setBadge("disconnected — retry in 5 s", "#f88");
             chunks = [];
-            setTimeout(connect, 5000);
+            if (!wantAudio) return; // detached on purpose (VNC session gone)
+            if (authFailed) {
+                setBadge("audio auth failed — reload after fixing password", "#f88");
+                return;
+            }
+            setBadge("disconnected — retry in 5 s", "#f88");
+            reconnectTimer = setTimeout(connect, 5000);
         };
         ws.onerror = function () { warn("WS error"); };
     }
-    connect();
+
+    document.addEventListener("aos:vnc-connected", onVncConnected);
+    document.addEventListener("aos:vnc-disconnected", onVncDisconnected);
 })();

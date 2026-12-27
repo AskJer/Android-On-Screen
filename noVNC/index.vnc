@@ -17,7 +17,12 @@
     <script>
         (function () {
             var host = encodeURIComponent(location.hostname);
-            var vncPort = parseInt(location.port, 10) + 100; // VNC port = HTTP port + 100
+            // VNC port = HTTP port + 100 (AOS server layout: HTTP 5800 <-> VNC 5900;
+            // MainActivity builds the URL as vncPort-100). On default ports
+            // location.port is "" — fall back to the protocol default instead of NaN.
+            var httpPort = parseInt(location.port, 10);
+            if (!httpPort) httpPort = (location.protocol === "https:" ? 443 : 80);
+            var vncPort = httpPort + 100;
             var target = "vnc.html?autoconnect=true&show_dot=true&host=" + host;
             if (isFinite(vncPort) && vncPort > 0) {
                 target += "&port=" + vncPort;

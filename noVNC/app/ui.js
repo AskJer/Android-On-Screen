@@ -1099,10 +1099,23 @@ const UI = {
 
         // Do this last because it can only be used on rendered elements
         UI.rfb.focus();
+
+        // M4 (Android-On-Screen): tell the audio player a VNC session is up and
+        // hand it the password — the audio WS authenticates its nonce challenge
+        // against the same VNC password (see app/aos-audio.js).
+        document.dispatchEvent(new CustomEvent("aos:vnc-connected", {
+            detail: { password: UI.reconnectPassword },
+        }));
     },
 
     disconnectFinished(e) {
         const wasConnected = UI.connected;
+
+        // M4 (Android-On-Screen): the audio player detaches on ANY disconnect —
+        // including the transient state while auto-reconnect is pending — and
+        // re-attaches on the next aos:vnc-connected. UI.reconnectPassword is
+        // deliberately kept: UI.reconnect() needs it.
+        document.dispatchEvent(new CustomEvent("aos:vnc-disconnected"));
 
         // This variable is ideally set when disconnection starts, but
         // when the disconnection isn't clean or if it is initiated by
