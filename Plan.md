@@ -584,3 +584,17 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
    — all pass. Verified on-device: all three rebuilt + chains re-run, served JS confirmed
    on all three, A10 suite 10/10 (T10 audio PASS). Owner browser pass still pending for
    the actual clicks.
+ - **2026-12-27** — **Vendored noVNC + libvncserver in-tree (owner decision; M4 hardening
+   sprint C1).** Both had been git submodules carrying local, unpushed commits; the owner
+   decided to vendor rather than fork so the v1.0.0 repo is self-contained. Final vendored
+   content = the submodule trees at their final SHAs (history dropped): noVNC
+   `3b7e51b6e18bba87405be02dcfbbda43269224ba` (upstream v1.3.0 + our M5A audio player,
+   landing page, port arithmetic), libvncserver
+   `9ee28b09a44111c269cb5a9941b61fb1f0fc00e4` (upstream + `peerFilterHook` LAN filter +
+   `rfbCloseClient` concurrency fix). The two nested gitlinks inside libvncserver
+   (`webclients/novnc`, `doc/doxygen-awesome-css` — upstream dev/doc deps, not build inputs)
+   were flattened into regular files. `libjpeg-turbo/` remains the sole submodule;
+   `.gitmodules` reduced accordingly. Asset symlinks (`app/src/main/assets/novnc/*`) and
+   the CMake/gradle references are path-based and unaffected. Upstream COPYING/LICENSE/
+   AUTHORS preserved; README + `doc/LICENSES.md` updated (clone still needs
+   `--recurse-submodules`, now only for libjpeg-turbo).

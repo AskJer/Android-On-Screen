@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Android-On-Screen</title>
+    <!--
+    Android-On-Screen landing page (served at the server root; libvncserver
+    httpd.c maps '/' to '/index.vnc').
+
+    Drops any incoming GET params and redirects to vnc.html with the
+    connection params self-populated from the current location:
+        host = this hostname (works for IPs and .local mDNS names)
+        port = VNC/WebSocket port = HTTP port + 100 (AOS server layout:
+               HTTP 5800 <-> VNC 5900; MainActivity builds the URL as vncPort-100)
+    so the shareable URL can be just http://<host>:<http-port>/.
+    -->
+    <script>
+        (function () {
+            var host = encodeURIComponent(location.hostname);
+            var vncPort = parseInt(location.port, 10) + 100; // VNC port = HTTP port + 100
+            var target = "vnc.html?autoconnect=true&show_dot=true&host=" + host;
+            if (isFinite(vncPort) && vncPort > 0) {
+                target += "&port=" + vncPort;
+            }
+            location.replace(target);
+        })();
+    </script>
+</head>
+<body>
+    <p>Redirecting to the Android-On-Screen client&hellip;
+        <a href="vnc.html">click here if nothing happens</a></p>
+</body>
+</html>

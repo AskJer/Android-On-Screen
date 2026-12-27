@@ -18,9 +18,9 @@ Last audited: 2026-12-25 (M4).
 
 | Component | Location | License | GPL-2.0-only compatible? |
 |---|---|---|---|
-| libVNCServer | `libvncserver/` (submodule, patched) | GPL-2.0-or-later | ✅ Yes (see `libvncserver/COPYING`). Patches: `peerFilterHook` (LAN filter), logging, `rfbMaxClientWait`. |
+| libVNCServer | `libvncserver/` (vendored in-tree, patched) | GPL-2.0-or-later | ✅ Yes (see `libvncserver/COPYING`). Patches: `peerFilterHook` (LAN filter), logging, `rfbMaxClientWait`. |
 | libjpeg-turbo | `libjpeg-turbo/` (submodule) | IJG **and** BSD-style zlib License + BSD-3-Clause (SIMD) | ✅ Yes — both are GPL-compatible (see `libjpeg-turbo/LICENSE.md`). Unmodified upstream. |
-| noVNC | `noVNC/` (submodule) | **MPL-2.0** (core); some fonts SIL OFL 1.1 (see its LICENSE.txt) | ⚠️ MPL-2.0 is a *file-scope* copyleft license. noVNC files are used **unmodified as served web assets** (plus one injected `<script>` line in `vnc.html` and the separate GPL `aos-audio.js`). We do not link noVNC into the APK's Java/Kotlin code, so no combined-work obligation arises for the app; the served-page arrangement keeps noVNC's own files under MPL-2.0 with source available (it is vendored in this repo, satisfying §3.2 source distribution). Documented decision, 2026-12-23 (M0). |
+| noVNC | `noVNC/` (vendored in-tree) | **MPL-2.0** (core); some fonts SIL OFL 1.1 (see its LICENSE.txt) | ⚠️ MPL-2.0 is a *file-scope* copyleft license. noVNC files are used **unmodified as served web assets** (plus one injected `<script>` line in `vnc.html` and the separate GPL `aos-audio.js`). We do not link noVNC into the APK's Java/Kotlin code, so no combined-work obligation arises for the app; the served-page arrangement keeps noVNC's own files under MPL-2.0 with source available (it is vendored in this repo, satisfying §3.2 source distribution). Documented decision, 2026-12-23 (M0). |
 
 ## Third-party Gradle/Maven dependencies
 
@@ -40,7 +40,8 @@ documented in Plan.md).
 ## Notice requirements
 
 - **GPL-2.0**: full text at `COPYING`. Source for everything is in this
-  repository (including submodules at pinned SHAs), satisfying §3.
+  repository (noVNC/libvncserver vendored in-tree; libjpeg-turbo as a submodule
+  at a pinned SHA), satisfying §3.
 - **Apache-2.0 deps**: notices live in the respective artifacts; Android/Google
   tooling regenerates OSS license listings at build time (Play Console
   requires the dependency list, not per-APK notice files).

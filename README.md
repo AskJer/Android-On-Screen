@@ -147,7 +147,8 @@ You need:
 - JDK 17+ (developed against OpenJDK 25)
 - Android SDK with NDK (the native libraries — libvncserver, libjpeg-turbo — are compiled
   for Android via the NDK)
-- Git with submodule support
+- Git with submodule support (only `libjpeg-turbo/` is a submodule; `noVNC/` and
+  `libvncserver/` are vendored in-tree)
 
 ```bash
 git clone --recurse-submodules git@github.com:AskJer/Android-On-Screen.git
@@ -168,12 +169,13 @@ This project stands on the shoulders of excellent open-source software:
 | [droidVNC-NG](https://github.com/bk138/droidVNC-NG) (Christian Beier) | Foundation: Android VNC server app (v2.22.3) | GPL-2.0-only |
 | [libvncserver](https://github.com/LibVNC/libvncserver) | VNC protocol server library | GPL-2.0 |
 | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) | Fast JPEG encoding (Tight VNC) | IJG / BSD-style (see `libjpeg-turbo/LICENSE.md`) |
-| [noVNC](https://github.com/novnc/noVNC) | HTML5 browser VNC client (v1.3.0 submodule) | MPL-2.0 |
+| [noVNC](https://github.com/novnc/noVNC) | HTML5 browser VNC client (v1.3.0, vendored in-tree) | MPL-2.0 |
 | [ZXing](https://github.com/zxing/zxing) `core` | QR code rendering of the connect URL | Apache-2.0 |
 | Android MediaProjection / AccessibilityService | Platform screen capture & input injection | — (Android SDK) |
 
-Full source for all components is included via git submodules, and this repository's
-complete corresponding source is always available per the GPL.
+Full source for all components is included in this repository (noVNC and libvncserver
+vendored in-tree, libjpeg-turbo as a submodule at a pinned SHA), so the complete
+corresponding source is always available per the GPL.
 
 ## License
 
