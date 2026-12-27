@@ -38,29 +38,34 @@ android {
             optimization {
                 enable = true
             }
-            // M4: release signing setup. Debug builds are signed with the debug key
-            // (fine for LAN self-use). When release keys are ready:
-            //   1. keytool -genkeypair -v -keystore keystore.properties ... (create aos-release.jks)
-            //   2. create keystore.properties at repo root (gitignored):
-            //        storeFile=/absolute/path/to/aos-release.jks
-            //        storePassword=...
-            //        keyAlias=aos
-            //        keyPassword=...
-            //   3. uncomment the signingConfig block below.
-            // If keystore.properties is absent the release build stays unsigned — never fails.
-            //if (project.file("../keystore.properties").exists()) {
-            //    def ks = new Properties()
-            //    ks.load(new FileInputStream(project.file("../keystore.properties")))
-            //    signingConfigs {
-            //        create("release") {
-            //            storeFile project.file(ks.getProperty("storeFile"))
-            //            storePassword ks.getProperty("storePassword")
-            //            keyAlias ks.getProperty("keyAlias")
-            //            keyPassword ks.getProperty("keyPassword")
-            //        }
-            //    }
-            //}
-            //signingConfig signingConfigs.release
+        }
+    }
+
+    // M4: release signing, conditional on ../keystore.properties at the repo
+    // root (gitignored — keys are NEVER committed). When the file is present:
+    //   1. keytool -genkeypair -v -keystore aos-release.jks -alias aos ...
+    //   2. create ../keystore.properties:
+    //        storeFile=/absolute/path/to/aos-release.jks
+    //        storePassword=...
+    //        keyAlias=aos
+    //        keyPassword=...
+    // When it is absent the release build stays UNSIGNED and never fails, so a
+    // clean clone can always run :app:assembleRelease (see CONTRIBUTING.md).
+    if (project.file("../keystore.properties").exists()) {
+        signingConfigs {
+            release {
+                def ks = new Properties()
+                project.file("../keystore.properties").withInputStream { ks.load(it) }
+                storeFile project.file(ks.getProperty("storeFile"))
+                storePassword ks.getProperty("storePassword")
+                keyAlias ks.getProperty("keyAlias")
+                keyPassword ks.getProperty("keyPassword")
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
