@@ -42,6 +42,7 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 public class AosAudioWebSocketServer {
@@ -377,50 +378,73 @@ public class AosAudioWebSocketServer {
         } finally {
             boolean removed;
             synchronized (mClients) {
-                removed = registered && mClients.remove(s);
+                removed = registered && removeClientLocked(s);
             }
-            closeQuietly(s);
+            closeQuietly(s); // no-op if removeClientLocked already closed it
             Log.i(TAG, "WS client gone: " + peer + " (now " + clientCount() + ")" + (removed ? "" : " [not registered]"));
             if (removed && mClientGoneListener != null) mClientGoneListener.onClientGone();
         }
     }
 
-    /** Broadcast raw PCM bytes as one binary frame to all connected clients. */
-    public void broadcastPcm(byte[] pcm, int off, int len) {
-        if (!mRunning || len <= 0) return;
-        synchronized (mClients) {
-            for (Socket s : mClients) {
-                try {
-                    OutputStream out = s.getOutputStream();
-                    out.write(AosWsFrame.encodeServerFrame(AosWsFrame.OP_BINARY, pcm, off, len));
-                } catch (IOException e) {
-                    // dead client: drop it here; its reader thread will exit and log too
-                    Log.d(TAG, "WS broadcast to " + safePeer(s) + " failed: " + e);
-                    mClients.remove(s);
-                    closeQuietly(s);
-                }
-            }
-        }
+    /**
+     * Remove a client from the broadcast group and close its socket. Callers MUST
+     * hold the mClients lock. Returns true when THIS call removed the client;
+     * false when it was already gone (e.g. reaped by a broadcast between add and
+     * this finally). That single-winner semantics is what makes onClientGone fire
+     * exactly once per removed client, wherever the removal happens.
+     */
+    private boolean removeClientLocked(Socket s) {
+        boolean removed = mClients.remove(s);
+        closeQuietly(s);
+        return removed;
     }
 
-    /** Broadcast a JSON text frame (e.g. mid-stream format updates) to all clients. */
-    public void broadcastText(String text) {
-        if (!mRunning || text == null) return;
-        byte[] payload = text.getBytes(StandardCharsets.UTF_8);
-        byte[] frame = AosWsFrame.encodeServerFrame(AosWsFrame.OP_TEXT, payload);
+    /**
+     * Broadcast one encoded frame to all connected clients, reaping dead sockets.
+     * Removal happens under the lock via the iterator (no ConcurrentModification
+     * Exception); the gone notifications fire AFTER the lock is released, once per
+     * client this call actually removed.
+     */
+    private void broadcastFrame(byte[] frame, String what) {
+        if (!mRunning) return;
+        List<Socket> dead = null;
         synchronized (mClients) {
-            for (Socket s : mClients) {
+            Iterator<Socket> it = mClients.iterator();
+            while (it.hasNext()) {
+                Socket s = it.next();
                 try {
                     OutputStream out = s.getOutputStream();
                     out.write(frame);
                     out.flush();
                 } catch (IOException e) {
-                    Log.d(TAG, "WS text broadcast to " + safePeer(s) + " failed: " + e);
-                    mClients.remove(s);
-                    closeQuietly(s);
+                    // dead client: drop it here; its reader thread will exit too
+                    Log.d(TAG, "WS " + what + " broadcast to " + safePeer(s) + " failed: " + e);
+                    if (removeClientLocked(s)) {
+                        if (dead == null) dead = new ArrayList<>();
+                        dead.add(s);
+                    }
                 }
             }
         }
+        if (dead != null && mClientGoneListener != null) {
+            for (Socket s : dead) {
+                Log.i(TAG, "WS client reaped during " + what + " broadcast: " + safePeer(s));
+                mClientGoneListener.onClientGone();
+            }
+        }
+    }
+
+    /** Broadcast raw PCM bytes as one binary frame to all connected clients. */
+    public void broadcastPcm(byte[] pcm, int off, int len) {
+        if (len <= 0) return;
+        broadcastFrame(AosWsFrame.encodeServerFrame(AosWsFrame.OP_BINARY, pcm, off, len), "pcm");
+    }
+
+    /** Broadcast a JSON text frame (e.g. mid-stream format updates) to all clients. */
+    public void broadcastText(String text) {
+        if (text == null) return;
+        broadcastFrame(AosWsFrame.encodeServerFrame(AosWsFrame.OP_TEXT,
+                text.getBytes(StandardCharsets.UTF_8)), "text");
     }
 
     private void sendFrame(OutputStream out, int opcode, byte[] payload) throws IOException {
