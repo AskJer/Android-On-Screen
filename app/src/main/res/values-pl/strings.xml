@@ -2,7 +2,6 @@
     <string name="main_activity_title">Panel administracyjny Android-On-Screen</string>
     <string name="main_activity_settings">Ustawienia</string>
     <string name="main_activity_settings_port">Port</string>
-    <string name="main_activity_settings_port_not_listening">Połączenia przychodzące wyłączone</string>
     <string name="main_activity_settings_password">Hasło</string>
     <string name="main_activity_settings_access_key">Klucz dostępu do API Intent</string>
     <string name="main_activity_settings_start_on_boot">Uruchom przy starcie</string>
@@ -32,19 +31,6 @@
     <string name="main_activity_address">Serwer jest teraz dostępny pod adresem</string>
     <string name="main_activity_share_link">udostępnij link dostępu przez przeglądarkę</string>
     <string name="main_activity_not_listening">Serwer nie nasłuchuje połączeń przychodzących.</string>
-    <string name="main_activity_outbound_text">Możesz nawiązać połączenia wychodzące:</string>
-    <string name="main_activity_connecting_to">Łączenie z %1$s</string>
-    <string name="main_activity_reverse_vnc_button">Połącz z nasłuchującym klientem VNC</string>
-    <string name="main_activity_reverse_vnc_hint">Host:Port</string>
-    <string name="main_activity_reverse_vnc_success">Połączenie z %1$s powiodło się</string>
-    <string name="main_activity_reverse_vnc_fail">Połączenie z %1$s nie powiodło się</string>
-    <string name="main_activity_repeater_vnc_button">Połącz z repeaterem VNC</string>
-    <string name="main_activity_repeater_vnc_hint">Host:Port</string>
-    <string name="main_activity_repeater_vnc_hint_id">ID na repeaterze</string>
-    <string name="main_activity_repeater_vnc_success">Połączenie z %1$s z ID %2$s powiodło się</string>
-    <string name="main_activity_repeater_vnc_fail">Połączenie z %1$s z ID %2$s nie powiodło się</string>
-    <string name="main_activity_repeater_vnc_input_missing">Brakuje hosta i/lub ID</string>
-    <string name="main_activity_reconnect_tries_hint">Maks. liczba prób ponownego połączenia</string>
     <string name="main_activity_special_key_reference">Z klienta VNC, &lt;b&gt;%1$s&lt;/b&gt; wywołuje podgląd "Ostatnie aplikacje", &lt;b&gt;%2$s&lt;/b&gt; działa jako przycisk Home, &lt;b&gt;%3$s&lt;/b&gt; działa jako przycisk zasilania, &lt;b&gt;%4$s&lt;/b&gt; działa jako przycisk Wstecz, &lt;b&gt;%5$s&lt;/b&gt;/&lt;b&gt;%6$s&lt;/b&gt; zmienia głośność dźwięku.</string>
     <string name="main_activity_settings_key_shortcuts">Skróty klawiszowe</string>
     <string name="main_activity_settings_key_shortcuts_button">Konfiguruj</string>

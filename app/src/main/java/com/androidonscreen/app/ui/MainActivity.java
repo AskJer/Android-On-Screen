@@ -44,7 +44,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.os.ConfigurationCompat;
-import androidx.core.text.BidiFormatter;
 import androidx.core.text.HtmlCompat;
 import androidx.preference.PreferenceManager;
 
@@ -52,7 +51,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
-import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -63,18 +61,11 @@ import android.text.method.SingleLineTransformationMethod;
 import android.text.style.ClickableSpan;
 import android.util.Log;
 import android.util.Pair;
-import android.util.TypedValue;
 import android.view.View;
-import android.view.WindowManager;
-import android.widget.AdapterView;
 import android.widget.ImageView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.Spinner;
 import android.widget.TableLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -109,13 +100,11 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 
-import java.net.NetworkInterface;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -123,34 +112,21 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
     private static final String TAG_M2 = "AOS-UI";
-    private static final String PREFS_KEY_REVERSE_VNC_LAST_HOST = "reverse_vnc_last_host" ;
-    private static final String PREFS_KEY_REPEATER_VNC_LAST_HOST = "repeater_vnc_last_host" ;
-    private static final String PREFS_KEY_REPEATER_VNC_LAST_ID = "repeater_vnc_last_id" ;
 
     private Button mButtonToggle;
     private TextView mAddress;
     private boolean mIsMainServiceRunning;
     private BroadcastReceiver mMainServiceBroadcastReceiver;
-    private AlertDialog mOutgoingConnectionWaitDialog;
-    private String mLastMainServiceRequestId;
-    private String mLastReverseHost;
-    private int mLastReversePort;
-    private String mLastRepeaterHost;
-    private int mLastRepeaterPort;
-    private String mLastRepeaterId;
     private Defaults mDefaults;
     private ConnectivityManager.NetworkCallback mNetworkCallback;
     private BroadcastReceiver mWifiApStateChangedReceiver;
     private final Handler mClientListHandler = new Handler(Looper.getMainLooper());
     private BroadcastReceiver mClientListBroadcastReceiver;
-    private final ConcurrentHashMap<Long, String> mNetworkInterfaces = new ConcurrentHashMap<>();
 
     // M2: URL-first connect card + connection event log
     private TextView mConnectUrl;
@@ -160,8 +136,6 @@ public class MainActivity extends AppCompatActivity {
     private String mLastConnectUrl;
     private final ExecutorService mQrExecutor = Executors.newSingleThreadExecutor();
     private final SimpleDateFormat mEventLogTimeFormat = new SimpleDateFormat("HH:mm:ss", Locale.US);
-    private Spinner mNetworkInterfaceSpinner;
-    private ArrayAdapter<String> mNetworkInterfaceAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -179,9 +153,14 @@ public class MainActivity extends AppCompatActivity {
 
         mButtonToggle = findViewById(R.id.toggle);
         mButtonToggle.setOnClickListener(view -> {
+            // UI-side mandatory-input gate: validate password and port BEFORE launching the
+            // permission chain, so the user is never walked through a11y + MediaProjection
+            // consent only to be refused by the MainService chokepoint afterwards.
+            if (!mIsMainServiceRunning && !validateStartSettings()) {
+                return;
+            }
 
             Intent intent = new Intent(MainActivity.this, MainService.class);
-            intent.putExtra(MainService.EXTRA_INTERFACE, prefs.getString(Constants.PREFS_KEY_SETTINGS_INTERFACE, ""));
             intent.putExtra(MainService.EXTRA_PORT, prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort()));
             intent.putExtra(MainService.EXTRA_PASSWORD, prefs.getString(Constants.PREFS_KEY_SETTINGS_PASSWORD, mDefaults.getPassword()));
             intent.putExtra(MainService.EXTRA_FILE_TRANSFER, prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_FILE_TRANSFER, mDefaults.getFileTransfer()));
@@ -243,201 +222,16 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(MainActivity.this, R.string.m2_url_copied, Toast.LENGTH_SHORT).show();
         });
 
-        // Wire up network interface spinner
-        mNetworkInterfaceSpinner = findViewById(R.id.settings_interface);
-        mNetworkInterfaceAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, new java.util.ArrayList<>());
-        mNetworkInterfaceAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        mNetworkInterfaceSpinner.setAdapter(mNetworkInterfaceAdapter);
-        mNetworkInterfaceSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                // Position 0 = "any", pass empty string meaning bind to all
-                // Position > 0 = actual interface name
-                String selectedInterface = (position == 0) ? "" : (String) parent.getItemAtPosition(position);
-                // Store selection for when user starts the server
-                prefs.edit().putString(Constants.PREFS_KEY_SETTINGS_INTERFACE, selectedInterface).apply();
-            }
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
-        updateNetworkInterfaceSpinner();
-
-        Button reverseVNC = findViewById(R.id.reverse_vnc);
-        reverseVNC.setOnClickListener(view -> {
-
-            final EditText inputText = new EditText(this);
-            inputText.setInputType(InputType.TYPE_CLASS_TEXT);
-            inputText.setHint(getString(R.string.main_activity_reverse_vnc_hint));
-            String lastHost = prefs.getString(PREFS_KEY_REVERSE_VNC_LAST_HOST, null);
-            if(lastHost != null) {
-                inputText.setText(lastHost);
-                // select all to make new input quicker
-                inputText.setSelectAllOnFocus(true);
-            }
-            inputText.requestFocus();
-            inputText.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-            EditText reconnectTriesInputText = new EditText(this);
-            reconnectTriesInputText.setInputType(InputType.TYPE_CLASS_NUMBER);
-            reconnectTriesInputText.setHint(getString(R.string.main_activity_reconnect_tries_hint));
-            reconnectTriesInputText.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-            LinearLayout inputLayout = new LinearLayout(this);
-            inputLayout.setPadding(
-                    (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, Resources.getSystem().getDisplayMetrics()),
-                    (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 10, Resources.getSystem().getDisplayMetrics()),
-                    (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, Resources.getSystem().getDisplayMetrics()),
-                    0
-            );
-            inputLayout.setOrientation(LinearLayout.VERTICAL);
-            inputLayout.addView(inputText);
-            inputLayout.addView(reconnectTriesInputText);
-
-            AlertDialog dialog = new AlertDialog.Builder(this)
-                    .setTitle(R.string.main_activity_reverse_vnc_button)
-                    .setView(inputLayout)
-                    .setPositiveButton(android.R.string.ok, (dialogInterface, i) -> {
-                        // parse host and port parts
-                        String[] parts = inputText.getText().toString().split("\\:");
-                        String host = parts[0];
-                        int port = mDefaults.getPortReverse();
-                        if (parts.length > 1) {
-                            try {
-                                port = Integer.parseInt(parts[1]);
-                            } catch(NumberFormatException unused) {
-                                // stays at default reverse port
-                            }
-                        }
-                        Log.d(TAG, "reverse vnc " + host + ":" + port);
-                        mLastMainServiceRequestId = UUID.randomUUID().toString();
-                        mLastReverseHost = host;
-                        mLastReversePort = port;
-                        Intent request = new Intent(MainActivity.this, MainService.class);
-                        request.putExtra(MainService.EXTRA_ACCESS_KEY, prefs.getString(Constants.PREFS_KEY_SETTINGS_ACCESS_KEY, mDefaults.getAccessKey()));
-                        request.setAction(MainService.ACTION_CONNECT_REVERSE);
-                        request.putExtra(MainService.EXTRA_HOST, host);
-                        request.putExtra(MainService.EXTRA_PORT, port);
-                        request.putExtra(MainService.EXTRA_REQUEST_ID, mLastMainServiceRequestId);
-                        try {
-                            request.putExtra(MainService.EXTRA_RECONNECT_TRIES, Integer.parseInt(reconnectTriesInputText.getText().toString()));
-                        } catch (NumberFormatException ignored) {
-                        }
-                        ContextCompat.startForegroundService(MainActivity.this, request);
-
-                        // show a progress dialog
-                        ProgressBar progressBar = new ProgressBar(this);
-                        progressBar.setPadding(0,0,0, (int) (30 * getResources().getDisplayMetrics().density));
-                        mOutgoingConnectionWaitDialog = new AlertDialog.Builder(this)
-                                .setCancelable(false)
-                                .setTitle(R.string.main_activity_reverse_vnc_button)
-                                .setMessage(getString(R.string.main_activity_connecting_to, BidiFormatter.getInstance().unicodeWrap(host + ":" + port)))
-                                .setView(progressBar)
-                                .show();
-                    })
-                    .setNegativeButton(android.R.string.cancel, (dialogInterface, i) -> dialogInterface.cancel())
-                    .create();
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-            dialog.show();
-        });
-
-        Button repeaterVNC = findViewById(R.id.repeater_vnc);
-        repeaterVNC.setOnClickListener(view -> {
-
-            final EditText hostInputText = new EditText(this);
-            hostInputText.setInputType(InputType.TYPE_CLASS_TEXT);
-            hostInputText.setHint(getString(R.string.main_activity_repeater_vnc_hint));
-            String lastHost = prefs.getString(PREFS_KEY_REPEATER_VNC_LAST_HOST, "");
-            hostInputText.setText(lastHost); //host:port
-            hostInputText.requestFocus();
-            hostInputText.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-            final EditText idInputText = new EditText(this);
-            idInputText.setInputType(InputType.TYPE_CLASS_NUMBER);
-            idInputText.setHint(getString(R.string.main_activity_repeater_vnc_hint_id));
-            String lastID = prefs.getString(PREFS_KEY_REPEATER_VNC_LAST_ID, "");
-            idInputText.setText(lastID); //host:port
-            idInputText.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-            EditText reconnectTriesInputText = new EditText(this);
-            reconnectTriesInputText.setInputType(InputType.TYPE_CLASS_NUMBER);
-            reconnectTriesInputText.setHint(getString(R.string.main_activity_reconnect_tries_hint));
-            reconnectTriesInputText.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-            LinearLayout inputLayout = new LinearLayout(this);
-            inputLayout.setPadding(
-                    (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, Resources.getSystem().getDisplayMetrics()),
-                    (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 10, Resources.getSystem().getDisplayMetrics()),
-                    (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, Resources.getSystem().getDisplayMetrics()),
-                    0
-            );
-            inputLayout.setOrientation(LinearLayout.VERTICAL);
-            inputLayout.addView(hostInputText);
-            inputLayout.addView(idInputText);
-            inputLayout.addView(reconnectTriesInputText);
-
-            AlertDialog dialog = new AlertDialog.Builder(this)
-                    .setTitle(R.string.main_activity_repeater_vnc_button)
-                    .setView(inputLayout)
-                    .setPositiveButton(android.R.string.ok, (dialogInterface, i) -> {
-                        // parse host and port parts
-                        String[] parts = hostInputText.getText().toString().split("\\:");
-                        String host = parts[0];
-                        int port = mDefaults.getPortRepeater();
-                        if (parts.length > 1) {
-                            try {
-                                port = Integer.parseInt(parts[1]);
-                            } catch(NumberFormatException unused) {
-                                // stays at default repeater port
-                            }
-                        }
-                        // parse ID
-                        String repeaterId = idInputText.getText().toString();
-                        // sanity-check
-                        if (host.isEmpty() || repeaterId.isEmpty()) {
-                            Toast.makeText(MainActivity.this, getString(R.string.main_activity_repeater_vnc_input_missing), Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        // done
-                        Log.d(TAG, "repeater vnc " + host + ":" + port + ":" + repeaterId);
-                        mLastMainServiceRequestId = UUID.randomUUID().toString();
-                        mLastRepeaterHost = host;
-                        mLastRepeaterPort = port;
-                        mLastRepeaterId = repeaterId;
-                        Intent request = new Intent(MainActivity.this, MainService.class);
-                        request.putExtra(MainService.EXTRA_ACCESS_KEY, prefs.getString(Constants.PREFS_KEY_SETTINGS_ACCESS_KEY, mDefaults.getAccessKey()));
-                        request.setAction(MainService.ACTION_CONNECT_REPEATER);
-                        request.putExtra(MainService.EXTRA_HOST, host);
-                        request.putExtra(MainService.EXTRA_PORT, port);
-                        request.putExtra(MainService.EXTRA_REPEATER_ID, repeaterId);
-                        request.putExtra(MainService.EXTRA_REQUEST_ID, mLastMainServiceRequestId);
-                        try {
-                            request.putExtra(MainService.EXTRA_RECONNECT_TRIES, Integer.parseInt(reconnectTriesInputText.getText().toString()));
-                        } catch (NumberFormatException ignored) {
-                        }
-                        ContextCompat.startForegroundService(MainActivity.this, request);
-                        // show a progress dialog
-                        ProgressBar progressBar = new ProgressBar(this);
-                        progressBar.setPadding(0,0,0, (int) (30 * getResources().getDisplayMetrics().density));
-                        mOutgoingConnectionWaitDialog = new AlertDialog.Builder(this)
-                                .setCancelable(false)
-                                .setTitle(R.string.main_activity_repeater_vnc_button)
-                                .setMessage(getString(R.string.main_activity_connecting_to, BidiFormatter.getInstance().unicodeWrap(host + ":" + port + " - " + repeaterId)))
-                                .setView(progressBar)
-                                .show();
-                    })
-                    .setNegativeButton(android.R.string.cancel, (dialogInterface, i) -> dialogInterface.cancel())
-                    .create();
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-            dialog.show();
-        });
-
-
         final EditText port = findViewById(R.id.settings_port);
-        if(prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort()) < 0) {
-            port.setHint(R.string.main_activity_settings_port_not_listening);
-        } else {
-            port.setText(String.valueOf(prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort())));
+        // legacy installs could persist -1 ("inbound connections disabled") or values that leave
+        // the derived HTTP port (port-100) / audio port (port+1) invalid — normalize those to
+        // the default port on display; an empty or out-of-range port is a validation error at
+        // Start time (validateStartSettings), not a silent "disable listening" anymore
+        int savedPort = prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort());
+        if (savedPort < MainService.PORT_MIN || savedPort > MainService.PORT_MAX) {
+            savedPort = mDefaults.getPort();
         }
+        port.setText(String.valueOf(savedPort));
         port.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -445,24 +239,26 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
+                // only persist parseable, in-range values — intermediate typing states
+                // ("5", "59", ...) and out-of-range values must not clobber the saved port
                 try {
-                    SharedPreferences.Editor ed = prefs.edit();
-                    ed.putInt(Constants.PREFS_KEY_SETTINGS_PORT, Integer.parseInt(charSequence.toString()));
-                    ed.apply();
+                    int value = Integer.parseInt(charSequence.toString().trim());
+                    if (value >= MainService.PORT_MIN && value <= MainService.PORT_MAX) {
+                        SharedPreferences.Editor ed = prefs.edit();
+                        ed.putInt(Constants.PREFS_KEY_SETTINGS_PORT, value);
+                        ed.apply();
+                    }
                 } catch(NumberFormatException e) {
-                    // nop
+                    // nop — invalid intermediate state, keep the last valid saved value
                 }
             }
 
             @Override
             public void afterTextChanged(Editable editable) {
                 if(port.getText().length() == 0) {
-                    // hint that not listening
-                    port.setHint(R.string.main_activity_settings_port_not_listening);
-                    // and set default
-                    SharedPreferences.Editor ed = prefs.edit();
-                    ed.putInt(Constants.PREFS_KEY_SETTINGS_PORT, -1);
-                    ed.apply();
+                    port.setHint(R.string.main_activity_settings_port_required);
+                } else {
+                    port.setHint(null);
                 }
             }
         });
@@ -701,9 +497,18 @@ public class MainActivity extends AppCompatActivity {
                         mButtonToggle.setEnabled(true);
                         // let focus stay on button
                         mButtonToggle.requestFocus();
-                        // if the app is background-restricted, tell the user why the server did not start
-                        if (Build.VERSION.SDK_INT >= 28
+                        String failReason = intent.getStringExtra(MainService.EXTRA_ERROR_REASON);
+                        if (failReason != null) {
+                            // MainService told us why it refused (no password, no WiFi, bind failure, …) —
+                            // show the reason instead of failing silently
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle(R.string.main_activity_start_failed_title)
+                                    .setMessage(failReason)
+                                    .setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss())
+                                    .show();
+                        } else if (Build.VERSION.SDK_INT >= 28
                                 && ((ActivityManager) getSystemService(Context.ACTIVITY_SERVICE)).isBackgroundRestricted()) {
+                            // if the app is background-restricted, tell the user why the server did not start
                             new AlertDialog.Builder(MainActivity.this)
                                     .setTitle(R.string.main_activity_background_usage_restricted_title)
                                     .setMessage(R.string.main_activity_background_usage_restricted_message)
@@ -725,76 +530,11 @@ public class MainActivity extends AppCompatActivity {
                     onServerStopped();
                 }
 
-                if (MainService.ACTION_CONNECT_REVERSE.equals(intent.getAction())
-                        && mLastMainServiceRequestId != null
-                        && mLastMainServiceRequestId.equals(intent.getStringExtra(MainService.EXTRA_REQUEST_ID))) {
-                    // was a CONNECT_REVERSE requested by us
-                    if (intent.getBooleanExtra(MainService.EXTRA_REQUEST_SUCCESS, false)) {
-                        Toast.makeText(MainActivity.this,
-                                        getString(R.string.main_activity_reverse_vnc_success,
-                                                BidiFormatter.getInstance().unicodeWrap(mLastReverseHost + ":" + mLastReversePort)),
-                                        Toast.LENGTH_LONG)
-                                .show();
-                        SharedPreferences.Editor ed = prefs.edit();
-                        ed.putString(PREFS_KEY_REVERSE_VNC_LAST_HOST,
-                                mLastReverseHost + ":" + mLastReversePort);
-                        ed.apply();
-                    } else
-                        Toast.makeText(MainActivity.this,
-                                        getString(R.string.main_activity_reverse_vnc_fail,
-                                                BidiFormatter.getInstance().unicodeWrap(mLastReverseHost + ":" + mLastReversePort)),
-                                        Toast.LENGTH_LONG)
-                                .show();
-
-                    // reset this
-                    mLastMainServiceRequestId = null;
-                    try {
-                        mOutgoingConnectionWaitDialog.dismiss();
-                    } catch(NullPointerException ignored) {
-                    }
-                }
-
-                if (MainService.ACTION_CONNECT_REPEATER.equals(intent.getAction())
-                        && mLastMainServiceRequestId != null
-                        && mLastMainServiceRequestId.equals(intent.getStringExtra(MainService.EXTRA_REQUEST_ID))) {
-                    // was a CONNECT_REPEATER requested by us
-                    if (intent.getBooleanExtra(MainService.EXTRA_REQUEST_SUCCESS, false)) {
-                        Toast.makeText(MainActivity.this,
-                                        getString(R.string.main_activity_repeater_vnc_success,
-                                                BidiFormatter.getInstance().unicodeWrap(mLastRepeaterHost + ":" + mLastRepeaterPort),
-                                                mLastRepeaterId),
-                                        Toast.LENGTH_LONG)
-                                .show();
-                        SharedPreferences.Editor ed = prefs.edit();
-                        ed.putString(PREFS_KEY_REPEATER_VNC_LAST_HOST,
-                                mLastRepeaterHost + ":" + mLastRepeaterPort);
-                        ed.putString(PREFS_KEY_REPEATER_VNC_LAST_ID,
-                                mLastRepeaterId);
-                        ed.apply();
-                    }
-                    else
-                        Toast.makeText(MainActivity.this,
-                                        getString(R.string.main_activity_repeater_vnc_fail,
-                                                BidiFormatter.getInstance().unicodeWrap(mLastRepeaterHost + ":" + mLastRepeaterPort),
-                                                mLastRepeaterId),
-                                        Toast.LENGTH_LONG)
-                                .show();
-
-                    // reset this
-                    mLastMainServiceRequestId = null;
-                    try {
-                        mOutgoingConnectionWaitDialog.dismiss();
-                    } catch(NullPointerException ignored) {
-                    }
-                }
-
             }
         };
         IntentFilter filter = new IntentFilter();
         filter.addAction(MainService.ACTION_START);
         filter.addAction(MainService.ACTION_STOP);
-        filter.addAction(MainService.ACTION_CONNECT_REVERSE);
-        filter.addAction(MainService.ACTION_CONNECT_REPEATER);
         // register the receiver as NOT_EXPORTED so it only receives broadcasts sent by MainService,
         // not a malicious fake broadcaster like
         // `adb shell am broadcast -a com.androidonscreen.app.ACTION_STOP --ez com.androidonscreen.app.EXTRA_REQUEST_SUCCESS true`
@@ -810,21 +550,13 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onLinkPropertiesChanged(@NonNull Network network, @NonNull LinkProperties linkProperties) {
                 Log.d(TAG, "NetworkCallback onLinkPropertiesChanged for " + network.getNetworkHandle());
-                mNetworkInterfaces.put(network.getNetworkHandle(), linkProperties.getInterfaceName() != null ? linkProperties.getInterfaceName() : "");
-                runOnUiThread(() -> {
-                    updateAddressesDisplay();
-                    updateNetworkInterfaceSpinner();
-                });
+                runOnUiThread(() -> updateAddressesDisplay());
             }
 
             @Override
             public void onLost(@NonNull Network network) {
                 Log.d(TAG, "NetworkCallback onLost for " + network.getNetworkHandle());
-                mNetworkInterfaces.remove(network.getNetworkHandle());
-                runOnUiThread(() -> {
-                    updateAddressesDisplay();
-                    updateNetworkInterfaceSpinner();
-                });
+                runOnUiThread(() -> updateAddressesDisplay());
             }
         };
         ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).registerNetworkCallback(
@@ -839,18 +571,8 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "WIFI_AP_STATE_CHANGED");
                 int apState = intent.getIntExtra("wifi_state", 14);
                 String apName = intent.getStringExtra("android.net.wifi.extra.WIFI_AP_INTERFACE_NAME");
-                if (apState == 11) { // WIFI_AP_STATE_DISABLED
-                    Log.d(TAG, "WIFI_AP_STATE_CHANGED got WIFI_AP_STATE_DISABLED for " + apName);
-                    mNetworkInterfaces.remove(-1L);
-                }
-                if (apName != null && apState == 13) { // WIFI_AP_STATE_ENABLED
-                    Log.d(TAG, "WIFI_AP_STATE_CHANGED got WIFI_AP_STATE_ENABLED for " + apName);
-                    mNetworkInterfaces.put(-1L, apName);
-                }
-                runOnUiThread(() -> {
-                    updateAddressesDisplay();
-                    updateNetworkInterfaceSpinner();
-                });
+                Log.d(TAG, "WIFI_AP_STATE_CHANGED state " + apState + " for " + apName);
+                runOnUiThread(() -> updateAddressesDisplay());
             }
         };
         ContextCompat.registerReceiver(
@@ -1055,48 +777,55 @@ public class MainActivity extends AppCompatActivity {
 
     }
 
-    private void updateNetworkInterfaceSpinner() {
-        if(mIsMainServiceRunning) {
-            // don't update the disabled UI (but take care to update in onServerStopped())!
-            return;
-        }
-
+    /**
+     * UI-side mandatory-input gate before starting the server (closes the M1→M2 promise:
+     * no more walking through the whole permission chain only to be refused by the
+     * MainService chokepoint afterwards). Checks:
+     *  - password is non-empty (MainService refuses an empty password, hard gate)
+     *  - port is a valid TCP port within [PORT_MIN..PORT_MAX], leaving the derived
+     *    HTTP port (port-100) and audio port (port+1) valid; an empty or out-of-range
+     *    port used to silently save -1 ("Inbound connections disabled")
+     * On failure the offending field gets an inline error, focus, and a dialog.
+     *
+     * @return true when the settings are valid and the start may proceed
+     */
+    private boolean validateStartSettings() {
         final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        final List<String> interfaceNames = new java.util.ArrayList<>();
-        // and "any" first!
-        interfaceNames.add(getString(R.string.main_activity_settings_interface_any));
-        // then loopback. it very probably is "lo" but query for the loopback device here
-        // to be absolutely sure
-        try {
-            for (NetworkInterface iface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (iface.isLoopback() && iface.getName() != null) {
-                    interfaceNames.add(iface.getName());
-                    break;
-                }
-            }
-        } catch (SocketException ignored) {
-            // a vanished interface can make isLoopback() fail with ENODEV, don't crash over it,
-            // the spinner is rebuilt on the next network callback anyway
+
+        // 1. mandatory password gate
+        String password = prefs.getString(Constants.PREFS_KEY_SETTINGS_PASSWORD, mDefaults.getPassword());
+        EditText passwordField = findViewById(R.id.settings_password);
+        if (password == null || password.trim().isEmpty()) {
+            passwordField.setError(getString(R.string.main_activity_password_required));
+            passwordField.requestFocus();
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.main_activity_password_required_title)
+                    .setMessage(R.string.main_activity_password_required_message)
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss())
+                    .show();
+            return false;
         }
-        // add the others
-        interfaceNames.addAll(mNetworkInterfaces.values());
 
-        Log.d(TAG, "updateInterfaceSpinner: interfaces:" + String.join(", ", interfaceNames));
+        // 2. port range gate
+        EditText portField = findViewById(R.id.settings_port);
+        int port;
+        try {
+            port = Integer.parseInt(portField.getText().toString().trim());
+        } catch (NumberFormatException e) {
+            port = -1;
+        }
+        if (port < MainService.PORT_MIN || port > MainService.PORT_MAX) {
+            portField.setError(getString(R.string.main_activity_port_invalid));
+            portField.requestFocus();
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.main_activity_port_invalid_title)
+                    .setMessage(getString(R.string.main_activity_port_invalid_message, MainService.PORT_MIN, MainService.PORT_MAX))
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss())
+                    .show();
+            return false;
+        }
 
-        runOnUiThread(() -> {
-            mNetworkInterfaceAdapter.clear();
-            mNetworkInterfaceAdapter.addAll(interfaceNames);
-
-            // Restore saved selection if still valid
-            String savedInterface = prefs.getString(Constants.PREFS_KEY_SETTINGS_INTERFACE, "");
-            int savedIndex = interfaceNames.indexOf(savedInterface);
-            if (savedIndex >= 0) {
-                mNetworkInterfaceSpinner.setSelection(savedIndex);
-            } else {
-                // Saved interface no longer exists, select "any"
-                mNetworkInterfaceSpinner.setSelection(0);
-            }
-        });
+        return true;
     }
 
     private void updateAddressesDisplay() {
@@ -1291,12 +1020,7 @@ public class MainActivity extends AppCompatActivity {
 
         updateAddressesDisplay();
 
-        // show outbound connection interface
-        findViewById(R.id.outbound_text).setVisibility(View.VISIBLE);
-        findViewById(R.id.outbound_buttons).setVisibility(View.VISIBLE);
-
         // indicate that changing these settings does not have an effect when the server is running
-        findViewById(R.id.settings_interface).setEnabled(false);
         findViewById(R.id.settings_port).setEnabled(false);
         findViewById(R.id.settings_password).setEnabled(false);
         findViewById(R.id.settings_access_key).setEnabled(false);
@@ -1304,6 +1028,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.settings_view_only).setEnabled(false);
         findViewById(R.id.settings_file_transfer).setEnabled(false);
         findViewById(R.id.settings_show_pointers).setEnabled(false);
+        // the audio channel (re)starts with the next service start — consistent with the others
+        findViewById(R.id.settings_audio).setEnabled(false);
 
         startGettingClientList();
 
@@ -1321,18 +1047,14 @@ public class MainActivity extends AppCompatActivity {
         updateAddressesDisplay();
         updatePermissionsDisplay();
 
-        // hide outbound connection interface
-        findViewById(R.id.outbound_text).setVisibility(View.GONE);
-        findViewById(R.id.outbound_buttons).setVisibility(View.GONE);
-
         // indicate that changing these settings does have an effect when the server is stopped
-        findViewById(R.id.settings_interface).setEnabled(true);
         findViewById(R.id.settings_port).setEnabled(true);
         findViewById(R.id.settings_password).setEnabled(true);
         findViewById(R.id.settings_access_key).setEnabled(true);
         findViewById(R.id.settings_scaling).setEnabled(true);
         findViewById(R.id.settings_view_only).setEnabled(true);
         findViewById(R.id.settings_file_transfer).setEnabled(true);
+        findViewById(R.id.settings_audio).setEnabled(true);
         if(!((SwitchMaterial)findViewById(R.id.settings_view_only)).isChecked()) {
             // pointers depend on view-only being disabled
             findViewById(R.id.settings_show_pointers).setEnabled(true);
@@ -1341,9 +1063,6 @@ public class MainActivity extends AppCompatActivity {
         stopGettingClientList();
 
         mIsMainServiceRunning = false;
-
-        // this will not be updated when server is running, do it here explicitly
-        updateNetworkInterfaceSpinner();
     }
 
     private void startGettingClientList() {

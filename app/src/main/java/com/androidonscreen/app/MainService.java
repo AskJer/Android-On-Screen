@@ -103,7 +103,20 @@ public class MainService extends Service {
     public static final String ACTION_CONNECT_REPEATER = "com.androidonscreen.app.ACTION_CONNECT_REPEATER";
     public static final String EXTRA_REQUEST_ID = "com.androidonscreen.app.EXTRA_REQUEST_ID";
     public static final String EXTRA_REQUEST_SUCCESS = "com.androidonscreen.app.EXTRA_REQUEST_SUCCESS";
+    /**
+     * Human-readable reason attached to a failed ACTION_START answer broadcast, so the UI can
+     * tell the user *why* the server did not start instead of failing silently (e.g. no password,
+     * no active WiFi). Null when the start succeeded or no specific reason is known.
+     */
+    public static final String EXTRA_ERROR_REASON = "com.androidonscreen.app.EXTRA_ERROR_REASON";
     public static final String EXTRA_INTERFACE = "com.androidonscreen.app.EXTRA_INTERFACE";
+    /**
+     * Valid VNC port range. The lower bound keeps the derived HTTP port (port - 100) and the
+     * upper bound keeps the derived audio port (port + 1) within valid TCP port space.
+     * Enforced by the UI start gate (MainActivity.validateStartSettings).
+     */
+    public static final int PORT_MIN = 1100;
+    public static final int PORT_MAX = 65534;
     public static final String EXTRA_HOST = "com.androidonscreen.app.EXTRA_HOST";
     public static final String EXTRA_PORT = "com.androidonscreen.app.EXTRA_PORT";
     public static final String EXTRA_REPEATER_ID = "com.androidonscreen.app.EXTRA_REPEATER_ID";
@@ -261,6 +274,14 @@ public class MainService extends Service {
      */
     private volatile boolean mChainInProgress;
 
+    /**
+     * Human-readable reason the most recent server-start attempt was refused, or null.
+     * Set by the chokepoint refusals in {@link #vncStartServer} and surfaced to the UI via
+     * EXTRA_ERROR_REASON on the failed ACTION_START answer broadcast. Cleared at the start of
+     * every start attempt.
+     */
+    private volatile String mStartFailReason;
+
     private Defaults mDefaults;
 
     private static MainService instance;
@@ -400,15 +421,18 @@ public class MainService extends Service {
         // Any server-start attempt means the permission chain has reached its
         // terminal stage — release the redundant-ACTION_START guard.
         mChainInProgress = false;
+        mStartFailReason = null;
         // 1. hard password gate
         if (password == null || password.isEmpty()) {
             Log.e(TAG_AUTH_GATE, "REFUSING to start server: no password set. The app requires a password for LAN connections.");
+            mStartFailReason = getString(R.string.main_activity_start_failed_no_password);
             return false;
         }
         // 2. WiFi-only binding: always bind to the active WiFi interface, whatever the caller/prefs asked for
         String wifiIface = getWifiInterfaceName();
         if (wifiIface == null || wifiIface.isEmpty()) {
             Log.e(TAG_AUTH_GATE, "REFUSING to start server: no active WiFi network (LAN-only policy, WiFi-only binding).");
+            mStartFailReason = getString(R.string.main_activity_start_failed_no_wifi);
             return false;
         }
         if (listenInterface == null || !listenInterface.equals(wifiIface)) {
@@ -417,10 +441,15 @@ public class MainService extends Service {
         // 3. LAN-only peer filter table, before the listeners open
         if (!pushPeerFilter()) {
             Log.e(TAG_AUTH_GATE, "REFUSING to start server: could not build LAN peer-filter table.");
+            mStartFailReason = getString(R.string.main_activity_start_failed_peer_filter);
             return false;
         }
         Log.i(TAG_AUTH_GATE, "start: password set (len " + password.length() + "), WiFi iface '" + wifiIface + "', port " + port + " — starting server");
         boolean ok = nativeVncStartServer(width, height, wifiIface, port, desktopName, password, httpRootDir);
+        if (!ok && mStartFailReason == null) {
+            // native start failed — almost always the port already in use
+            mStartFailReason = getString(R.string.main_activity_start_failed_bind, port);
+        }
         // M5A: bring up the audio WebSocket channel (VNC port + 1) alongside the VNC server.
         // It binds to the WiFi IPv4 (never a wildcard) and enforces the same LAN table
         // (pushed above). Never fatal: audio degrades to {"supported":false} on old
@@ -707,6 +736,9 @@ public class MainService extends Service {
                 Intent answer = new Intent(ACTION_START);
                 answer.putExtra(EXTRA_REQUEST_ID, startIntent.getStringExtra(EXTRA_REQUEST_ID));
                 answer.putExtra(EXTRA_REQUEST_SUCCESS, status);
+                if (!status && mStartFailReason != null) {
+                    answer.putExtra(EXTRA_ERROR_REASON, mStartFailReason);
+                }
                 sendBroadcastToOthersAndUs(answer);
 
                 if (status) {
@@ -756,6 +788,9 @@ public class MainService extends Service {
                 Intent answer = new Intent(ACTION_START);
                 answer.putExtra(EXTRA_REQUEST_ID, startIntent.getStringExtra(EXTRA_REQUEST_ID));
                 answer.putExtra(EXTRA_REQUEST_SUCCESS, status);
+                if (!status && mStartFailReason != null) {
+                    answer.putExtra(EXTRA_ERROR_REASON, mStartFailReason);
+                }
                 sendBroadcastToOthersAndUs(answer);
 
                 if(status) {
@@ -804,6 +839,7 @@ public class MainService extends Service {
                 Intent answer = new Intent(ACTION_START);
                 answer.putExtra(EXTRA_REQUEST_ID, intent.getStringExtra(EXTRA_REQUEST_ID));
                 answer.putExtra(EXTRA_REQUEST_SUCCESS, false);
+                answer.putExtra(EXTRA_ERROR_REASON, getString(R.string.main_activity_start_failed_already_running));
                 sendBroadcastToOthersAndUs(answer);
                 return START_STICKY;
             }
@@ -844,6 +880,12 @@ public class MainService extends Service {
             // M1: WAN-oriented outbound mode disabled — reverse connections leave the
             // LAN-only threat model. Refuse at the chokepoint even if the UI is bypassed.
             Log.w(TAG_AUTH_GATE, "onStartCommand: REFUSING connect reverse (WAN-oriented feature disabled by LAN-only policy)");
+            // answer the caller so external intent senders never hang waiting for a result
+            Intent answer = new Intent(ACTION_CONNECT_REVERSE);
+            answer.putExtra(EXTRA_REQUEST_ID, intent.getStringExtra(EXTRA_REQUEST_ID));
+            answer.putExtra(EXTRA_REQUEST_SUCCESS, false);
+            answer.putExtra(EXTRA_ERROR_REASON, getString(R.string.main_activity_reverse_repeater_disabled));
+            sendBroadcastToOthersAndUs(answer);
             return START_NOT_STICKY;
         }
         if(false) { // was: ACTION_CONNECT_REVERSE handling — disabled by M1, kept for reference
@@ -874,6 +916,12 @@ public class MainService extends Service {
             // M1: WAN-oriented outbound mode disabled — repeater connections leave the
             // LAN-only threat model. Refuse at the chokepoint even if the UI is bypassed.
             Log.w(TAG_AUTH_GATE, "onStartCommand: REFUSING connect repeater (WAN-oriented feature disabled by LAN-only policy)");
+            // answer the caller so external intent senders never hang waiting for a result
+            Intent answer = new Intent(ACTION_CONNECT_REPEATER);
+            answer.putExtra(EXTRA_REQUEST_ID, intent.getStringExtra(EXTRA_REQUEST_ID));
+            answer.putExtra(EXTRA_REQUEST_SUCCESS, false);
+            answer.putExtra(EXTRA_ERROR_REASON, getString(R.string.main_activity_reverse_repeater_disabled));
+            sendBroadcastToOthersAndUs(answer);
             return START_NOT_STICKY;
         }
         if(false) { // was: ACTION_CONNECT_REPEATER handling — disabled by M1, kept for reference
