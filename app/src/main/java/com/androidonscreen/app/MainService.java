@@ -679,22 +679,28 @@ public class MainService extends Service {
     }
 
     /**
-     * Compute the LAN-only peer-filter CIDR table for the WiFi interface and push it
-     * to the native filter. The table = device's WiFi IPv4 subnet(s) + fixed entries
-     * (loopback, link-local, ULA). Returns false if no WiFi network/link properties
-     * are available (caller must then refuse to start/rebind).
+     * LAN table most recently computed/pushed (native VNC filter AND the audio WS
+     * server). null until the first successful build — consumers fail closed on it.
      */
-    private boolean pushPeerFilter() {
+    private volatile List<String> mLastLanCidrs;
+
+    /**
+     * Compute the LAN-only peer-filter CIDR table for the WiFi interface. The table
+     * = device's WiFi IPv4 subnet(s) + fixed entries (loopback, link-local, ULA).
+     * Returns null if no WiFi network/link properties are available (fail-closed).
+     */
+    @Nullable
+    private List<String> buildLanCidrs() {
         Network wifi = getWifiNetwork();
         if (wifi == null) {
-            Log.e(TAG_LAN, "pushPeerFilter: no active WiFi network, cannot build LAN table");
-            return false;
+            Log.e(TAG_LAN, "buildLanCidrs: no active WiFi network, cannot build LAN table");
+            return null;
         }
         ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
         LinkProperties lp = cm != null ? cm.getLinkProperties(wifi) : null;
         if (lp == null) {
-            Log.e(TAG_LAN, "pushPeerFilter: no LinkProperties for WiFi network, cannot build LAN table");
-            return false;
+            Log.e(TAG_LAN, "buildLanCidrs: no LinkProperties for WiFi network, cannot build LAN table");
+            return null;
         }
         List<String> addrs = new ArrayList<>();
         List<Integer> prefixes = new ArrayList<>();
@@ -706,9 +712,35 @@ public class MainService extends Service {
             }
         }
         List<String> cidrs = LanGuard.allowedCidrs(addrs, prefixes);
-        Log.i(TAG_LAN, "pushPeerFilter: iface=" + lp.getInterfaceName() + " v4=" + addrs + " prefixes=" + prefixes + " -> table=" + cidrs);
+        Log.i(TAG_LAN, "buildLanCidrs: iface=" + lp.getInterfaceName() + " v4=" + addrs + " prefixes=" + prefixes + " -> table=" + cidrs);
+        return cidrs;
+    }
+
+    /**
+     * Compute the LAN table, remember it (for the audio WS server) and push it
+     * to the native filter. Returns false if no table could be built (caller must
+     * then refuse to start/rebind).
+     */
+    private boolean pushPeerFilter() {
+        List<String> cidrs = buildLanCidrs();
+        if (cidrs == null) return false;
+        mLastLanCidrs = cidrs;
         nativeVncSetPeerFilter(cidrs.toArray(new String[0]));
         return true;
+    }
+
+    /** @return the active WiFi interface's first IPv4 address as a string, or null. */
+    @Nullable
+    private String getWifiV4Address() {
+        Network wifi = getWifiNetwork();
+        if (wifi == null) return null;
+        ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        LinkProperties lp = cm != null ? cm.getLinkProperties(wifi) : null;
+        if (lp == null) return null;
+        for (LinkAddress la : lp.getLinkAddresses()) {
+            if (la.getAddress() instanceof Inet4Address) return la.getAddress().getHostAddress();
+        }
+        return null;
     }
 
     /** M1 chokepoint: all VNC server starts go through here (see header comment). */
@@ -738,10 +770,12 @@ public class MainService extends Service {
         Log.i(TAG_AUTH_GATE, "start: password set (len " + password.length() + "), WiFi iface '" + wifiIface + "', port " + port + " — starting server");
         boolean ok = nativeVncStartServer(width, height, wifiIface, port, desktopName, password, httpRootDir);
         // M5A: bring up the audio WebSocket channel (VNC port + 1) alongside the VNC server.
-        // Never fatal: audio degrades to {"supported":false} on old Android / failed bind.
+        // It binds to the WiFi IPv4 (never a wildcard) and enforces the same LAN table
+        // (pushed above). Never fatal: audio degrades to {"supported":false} on old
+        // Android / failed bind.
         if (ok) {
             try {
-                AosAudio.getInstance().startIfEnabled(this, port);
+                AosAudio.getInstance().startIfEnabled(this, port, getWifiV4Address(), mLastLanCidrs);
             } catch (Exception e) {
                 Log.e("AOS-Audio", "startIfEnabled threw (audio disabled, VNC unaffected): " + e, e);
             }
@@ -755,7 +789,17 @@ public class MainService extends Service {
             Log.e(TAG_LAN, "rebind '" + interfaceName + "': refusing, could not rebuild LAN peer-filter table");
             return false;
         }
-        return nativeVncRebindInterface(interfaceName, port);
+        boolean ok = nativeVncRebindInterface(interfaceName, port);
+        if (ok) {
+            // M5A: the audio WS server is bound to the old IPv4 — re-point it at the
+            // new one with the fresh LAN table. Never fatal: audio stays down on failure.
+            try {
+                AosAudio.getInstance().onInterfaceRebind(getWifiV4Address(), mLastLanCidrs);
+            } catch (Exception e) {
+                Log.e("AOS-Audio", "audio rebind threw (VNC unaffected): " + e, e);
+            }
+        }
+        return ok;
     }
     private native long vncConnectReverse(String host, int port);
     private native long vncConnectRepeater(String host, int port, String repeaterIdentifier);

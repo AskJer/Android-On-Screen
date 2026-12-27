@@ -8,6 +8,11 @@
  * the RFC 6455 opening handshake, sends a JSON "hello" text frame describing
  * the audio format, then broadcasts binary PCM frames to all connected clients.
  *
+ * LAN-only, same policy as the VNC/HTTP ports (M1 core): binds to the device's
+ * WiFi IPv4 address (never a wildcard) and applies the LanGuard CIDR table
+ * fail-closed to every accepted peer — a peer not on the LAN is closed
+ * immediately and reported to the on-device event log.
+ *
  * Deliberately minimal: no extensions (permessage-deflate etc.), no TLS (LAN-only,
  * plaintext is the documented tradeoff — see Plan.md Q6), one accept thread +
  * one reader thread per connection; broadcast synchronized on the client list.
@@ -15,6 +20,9 @@
 package com.androidonscreen.app.audio;
 
 import android.util.Log;
+
+import com.androidonscreen.app.LanGuard;
+import com.androidonscreen.app.MainService;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -30,12 +38,19 @@ import java.util.List;
 public class AosAudioWebSocketServer {
 
     private static final String TAG = "AOS-Audio";
+    private static final String TAG_LAN = "AOS-LanGuard";
     private static final int MAX_HANDSHAKE_BYTES = 16 * 1024;
     private static final int MAX_FRAME_BYTES = 1024 * 1024; // clients must not send us bulk data
 
     private ServerSocket mServerSocket;
     private Thread mAcceptThread;
     private volatile boolean mRunning;
+
+    /**
+     * LAN-only peer-filter table (same LanGuard CIDRs the native VNC filter uses).
+     * null = fail-closed: deny every peer until the facade pushes a table.
+     */
+    private volatile List<String> mPeerCidrs;
 
     private final List<Socket> mClients = new ArrayList<>();
 
@@ -88,15 +103,30 @@ public class AosAudioWebSocketServer {
         }
     }
 
-    /** Start listening on the given port. Returns true on success. */
-    public boolean start(int port) {
+    /**
+     * Set the LAN-only peer-filter table (LanGuard CIDRs). Must be called before
+     * {@link #start}; until then every peer is denied (fail-closed).
+     */
+    public void setPeerCidrs(List<String> cidrs) {
+        mPeerCidrs = cidrs;
+    }
+
+    /**
+     * Start listening on {@code bindAddress} (the device's WiFi IPv4 — never a
+     * wildcard, LAN-only policy) at the given port. Returns true on success.
+     */
+    public boolean start(String bindAddress, int port) {
         if (mRunning) return true;
+        if (bindAddress == null || bindAddress.isEmpty()) {
+            Log.e(TAG_LAN, "WS server: refusing to bind without a WiFi IPv4 address (LAN-only policy)");
+            return false;
+        }
         try {
             mServerSocket = new ServerSocket();
             mServerSocket.setReuseAddress(true);
-            mServerSocket.bind(new InetSocketAddress(port));
+            mServerSocket.bind(new InetSocketAddress(bindAddress, port));
         } catch (IOException e) {
-            Log.e(TAG, "WS server: bind to port " + port + " failed: " + e);
+            Log.e(TAG, "WS server: bind to " + bindAddress + ":" + port + " failed: " + e);
             closeQuietly(mServerSocket);
             mServerSocket = null;
             return false;
@@ -105,7 +135,7 @@ public class AosAudioWebSocketServer {
         mAcceptThread = new Thread(this::acceptLoop, "AosAudioWsAccept");
         mAcceptThread.setDaemon(true);
         mAcceptThread.start();
-        Log.i(TAG, "WS server: listening on port " + port + ", hello=" + mHelloJson);
+        Log.i(TAG, "WS server: listening on " + bindAddress + ":" + port + ", hello=" + mHelloJson);
         return true;
     }
 
@@ -157,6 +187,17 @@ public class AosAudioWebSocketServer {
 
     private void handleConnection(Socket s) {
         String peer = safePeer(s);
+        // M1 LAN-only policy, same as the native VNC peer filter: right after accept,
+        // before any byte of the handshake is read. Fail-closed — a null table or an
+        // off-LAN peer is denied and reported to the on-device event log.
+        String peerIp = barePeerIp(s);
+        if (!LanGuard.isAllowed(peerIp, mPeerCidrs)) {
+            Log.w(TAG_LAN, "WS audio: rejecting peer " + peerIp + " — not on LAN (table="
+                    + (mPeerCidrs == null ? "null, fail-closed" : mPeerCidrs.size() + " entries") + ")");
+            MainService.onAosPeerBlocked("audio", peerIp, "not on LAN");
+            closeQuietly(s);
+            return;
+        }
         FrameReader frameReader = new FrameReader(); // per-connection, thread-confined
         boolean registered = false;
         try {
@@ -339,6 +380,15 @@ public class AosAudioWebSocketServer {
             return s.getRemoteSocketAddress().toString();
         } catch (Exception e) {
             return "?";
+        }
+    }
+
+    /** Bare peer IP without port/scope decorations, for the LanGuard table check. */
+    private static String barePeerIp(Socket s) {
+        try {
+            return s.getInetAddress() != null ? s.getInetAddress().getHostAddress() : null;
+        } catch (Exception e) {
+            return null; // fail-closed downstream
         }
     }
 
