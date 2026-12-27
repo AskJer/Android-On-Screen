@@ -272,7 +272,38 @@ and ship complete corresponding source.
       — Android side verified 2026-12-25 and re-verified 2026-12-26 on A7 (LG X210), A9
       (Blackview BV5500Pro) and A10 (LG Stylo 6): A10 10/10 (the AudioRecord state=0
       follow-up is closed by the RECORD_AUDIO fix d4897e8), A7/A9 9/10 (T10 audio
-      expected-fail below API 29). Browser matrix still needs an owner pass.
+      expected-fail below API 29). Browser matrix still needs an owner pass — see the
+      manual acceptance checklist below.
+- [x] M4 hardening sprint (C1–C12, 2026-12-27): all security/stability findings from the
+      review closed — vendored noVNC/libvncserver in-tree (`7ee8b49`), audio-WS WiFi bind +
+      fail-closed LanGuard peer filter (`dd12da7`), nonce/SHA-256 challenge-response auth
+      (`e02e925`), browser auth gating + lifecycle events (`d4b6801`), broadcast CME fix +
+      exactly-once gone notifications (`b28ab0a`), stuck-mute fix (`58f1de3`), native DENY
+      reporting (`924b45c`), RECORD_AUDIO per-flow guard (`0dd39dc`), JVM + Node test
+      coverage incl. T10/T10b (`24ceded`), conditional release signing (`19dcc53`), mDNS
+      removal (`e73234f`), Plan/docs closure (this commit). 72/72 JVM tests green.
+
+#### M4 manual acceptance checklist (owner pass, once per browser)
+
+Run on the target browser against the A10 (192.168.0.64, password `aos-test-123`):
+
+1. **Connect** — open `http://192.168.0.64:5800/` → redirects to vnc.html, autoconnects,
+   password prompt appears; wrong password is refused; correct password connects and the
+   framebuffer + input work.
+2. **Audio badge lifecycle** — badge reads "waiting for VNC session" while disconnected,
+   "authenticating…" after connect, then audio state; audio heard in the browser once a
+   page click has happened (autoplay gesture).
+3. **4-mode selector** — click each of mute/phone/both/client in turn: phone audio follows
+   the expected half of each mode, browser audio follows the other half; reload → the
+   selected mode is restored and re-applied without re-clicking.
+4. **Disconnect cleanup** — close the tab (or press Disconnect): phone audio returns within
+   ~1 s; reopening the page starts clean (badge returns to "waiting for VNC session").
+5. **Wrong-password negative** — with the audio password wrong (temporarily change the VNC
+   password), the page still connects video but the audio badge shows the auth-failure state
+   and no audio flows. (Optional — requires a password change.)
+
+Browser matrix: Chrome/Edge/Firefox (Windows), Chrome/Firefox (Linux), Safari (macOS/iOS),
+Chrome (Android); TV browsers best-effort. Expected result on each: items 1–4 pass.
 
 ### M5A — Audio streaming (DECIDED: option a, user-approved 2026-12-23) `[x]`
 
@@ -350,9 +381,13 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
       the browsing device. Closing the browser tab, the audio comes out of the Android device."
       Logcat evidence: connect → `SILENCING phone (media volume 15 → 0)`; disconnect → restore.
 
-### M5 — Nice-to-haves (backlog, discuss later) `[~]`
-- [~] mDNS name (`http://myphone.local:PORT`) so users don't need IPs — **investigated and
-      timeboxed 2026-12-25; shipped behavior is graceful IP-only degradation.** Findings:
+### M5 — Nice-to-haves (backlog, discuss later) `[x]` — closed for v1.0, decisions 2026-12-27
+- [x] mDNS name (`http://myphone.local:PORT`) — **CLOSED for v1.0 (owner decision 2026-12-27):
+      IP + QR only.** The whole mDNS path was REMOVED in the hardening sprint C11 (`e73234f`):
+      NSD registration, self-resolve/PTR fallback chain, the hand-rolled PTR query, the
+      connect-card `.local` line, `getMdnsHostname`, and the README `.local` claim. The connect
+      card's IP URL + QR satisfies R3. `tools/mdns-probe/` stays in-tree as a diagnostic tool.
+      Original findings, kept for the record:
       the platform mDNS daemon holds UDP 5353 exclusively — our own responder socket fails
       `bind(5353)` with `SocketException: already bound` even with SO_REUSEADDR (SO_REUSEPORT
       via reflection untried; even if it bound, the kernel would load-balance queries away
@@ -360,9 +395,10 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
       (`tools/mdns-probe/probe.py`) shows Q730 advertising `Android.local`, X210/A7 not
       answering PTR at all, and `net.hostname` not matching the advertised name; browser-side
       `.local` resolution is also unreliable (responders ignore non-5353-sourced queries).
-      The connect card already shows the IP URL + QR, which satisfies R3 without mDNS.
-      Duplicate concurrent PTR queries per start (tryResolveHostname fallback +
-      tryReverseLookupHostname both firing) were deduped 2026-12-25.
+- [x] Optional TLS (self-signed warning tradeoff vs. LAN threat model) — **DEFERRED past 1.0
+      (owner decision 2026-12-27): v1.0 ships plaintext HTTP/WS on the trusted LAN** (Q6
+      accepted). Do not implement for v1.0; if revisited post-1.0, prefer a user-supplied cert
+      over the self-signed-warning UX.
 - [ ] Optional TLS (self-signed warning tradeoff vs. LAN threat model)
 
 ---
@@ -375,9 +411,10 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
 | Q2 | ~~JDK 25 vs. upstream AGP/Gradle versions~~ — **RESOLVED**: Gradle 9.8.0 / AGP 9.5.1 / JDK 25 all compatible; NDK pinned to 28.2.13676358 | Done in M0, 2026-12-23 |
 | Q3 | ~~Min Android SDK version to keep~~ — **RESOLVED**: owner decision 2026-12-24 — target **Android 7 (minSdk 24) through latest** | Audio degrades gracefully below API 29 (M5A) |
 | Q4 | ~~AccessibilityService toggle acceptable?~~ — **RESOLVED/accepted**: owner enabled it and has been using full remote control since 2026-12-23 | Standard non-root mechanism (same as upstream); the grant persists across reboots — no need to re-enable each session |
-| Q5 | MediaProjection consent prompt on server start (Android 10+ limitation) | adb workaround excluded by R6, so worst case is one tap per start. Observation 2026-12-24: the grant survived a service restart and an APK reinstall on the test device. Observation 2026-12-25: an **update install** re-runs the consent dialog (chain restarts) — one tap per update, acceptable |
-| Q8 | Android 10+ Background-Activity-Start restriction blocks the permission chain when ACTION_START arrives while the app has no foreground window | adb-driven test flow only; real users launch the app in the foreground so dialogs appear. Host-side workaround: launch MainActivity first (`monkey -p com.androidonscreen.app -c LAUNCHER 1`, then ACTION_START) — verified 2026-12-25 on the A10. Future polish: notification-driven launch prompt for background starts |
-| Q6 | Plaintext HTTP on LAN (no TLS) | VNC payload itself is unencrypted upstream too; acceptable for trusted LAN? If not, revisit M5 TLS |
+| Q5 | ~~MediaProjection consent prompt on server start~~ — **RESOLVED/accepted**: owner decision 2026-12-27 — standard MP flow ships as-is | One tap per start/update is the accepted cost; adb workaround excluded by R6. Observations recorded 2026-12-24/25 (grant survives service restart + reinstall; update install re-prompts) |
+| Q8 | ~~Background-Activity-Start restriction blocks the chain from the background~~ — **RESOLVED/accepted**: owner decision 2026-12-27 — foreground launch-first is the supported flow | Real users launch the app, then it starts — dialogs always appear. adb-driven tests use launch-MainActivity-first (verified on the A10). Notification-driven background launch prompt: post-1.0 backlog, not needed for v1.0 |
+| Q6 | ~~Plaintext HTTP on LAN (no TLS)~~ — **RESOLVED/accepted**: owner decision 2026-12-27 — plaintext LAN is accepted for v1.0 | VNC payload itself is unencrypted upstream too; LAN threat model accepted. TLS deferred past 1.0 (see M5 backlog); do NOT implement for v1.0 |
+| Q9 | ~~Vendoring strategy for noVNC/libvncserver~~ — **RESOLVED**: owner decision 2026-12-27 — vendor in-tree | Both moved from submodules to regular directories in C1 (`7ee8b49`); libjpeg-turbo is the sole remaining submodule. Final vendored SHAs recorded in the C1 changelog entry below |
 | Q7 | ~~Browser-only Windows/Linux clients~~ — **RESOLVED**: owner reconfirmed browser-only (R2); no launcher app wanted | All client work (M5A/M5B) ships as served web assets |
 
 ---
@@ -598,3 +635,24 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
    the CMake/gradle references are path-based and unaffected. Upstream COPYING/LICENSE/
    AUTHORS preserved; README + `doc/LICENSES.md` updated (clone still needs
    `--recurse-submodules`, now only for libjpeg-turbo).
+- **2026-12-27** — **M4 hardening sprint C2–C12 (owner-approved final sprint).** Commits, in
+  order: `dd12da7` audio WS binds the WiFi IPv4 only + fail-closed LanGuard peer filter with
+  `AOS-LanGuard` reporting; `e02e925` server-side nonce/SHA-256 challenge-response auth
+  (`AosWsAuth`) gating hello/PCM/join/mute-cmd, fail-closed without a password, 10 s challenge
+  timeout; `d4b6801` browser side — pure-JS SHA-256, `aos:vnc-connected`/`aos:vnc-disconnected`
+  lifecycle events from ui.js, WS opens only after VNC connect + tears down on disconnect,
+  auth-failed stops the retry loop, IPv6-literal + port fixes; `b28ab0a` broadcastFrame:
+  iterator-based client removal (no CME), gone notifications fire exactly once per removed
+  client; `58f1de3` stuck-mute fix (`computeDesiredMute`, stale manual override cleared when
+  the last client leaves); `924b45c` native AF_INET DENY now reports into the connection
+  activity log; `0dd39dc` RECORD_AUDIO requested at most once per projection flow (survives
+  activity recreation) and skipped entirely when audio is off; `24ceded` tests — 72/72 JVM
+  green (AosWsAuthTest known-answer vectors, mute-policy transitions incl. the stuck-mute
+  regression, peer-filter fail-closed semantics) + Node clients updated (T10 answers the
+  nonce challenge, new T10b wrong-password negative, audio-ui-test rewritten for the gated
+  flow with SHA-256 cross-checked against node crypto); `19dcc53` release signing conditional
+  on `../keystore.properties` (verified both ways with a throwaway key; keys never committed);
+  `e73234f` mDNS path removed (see M5 closure + Q9). Owner decisions recorded in this
+  document: Q5 accepted, Q6/TLS accepted for v1.0 and deferred, Q8 accepted, vendoring done,
+  M5 closed IP+QR-only. Manual browser-matrix acceptance checklist added to the M4 section —
+  the remaining step before v1.0.0 is the owner's browser pass + 4-mode audio click pass.
