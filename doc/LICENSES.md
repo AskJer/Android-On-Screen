@@ -4,15 +4,16 @@ Android-On-Screen is **GPL-2.0-only** (see [COPYING](../COPYING) at the reposito
 root). This document audits every component's license, its compatibility with
 GPL-2.0-only distribution, and where its notices live.
 
-Last audited: 2026-12-27 (M4).
+Last audited: 2026-12-28 (v1.0.0 release prep).
 
 ## First-party code
 
 | Component | Location | License | Notes |
 |---|---|---|---|
-| Android-On-Screen app (Kotlin/Java/C) | `app/` | GPL-2.0-only | Fork of droidVNC-NG v2.22.3 with Android-On-Screen additions (LAN-only security core, audio streaming, URL-first UX, rebrand). Derived work — same license as upstream. |
+| Android-On-Screen app (Kotlin/Java/C) | `app/` | GPL-2.0-only | Fork of droidVNC-NG v2.22.3 with Android-On-Screen additions (LAN-only security core, audio streaming, URL-first UX, rebrand, manual-only startup). Derived work — same license as upstream. |
 | `tools/` scripts (bash, Node, Python) | `tools/` | GPL-2.0-only | Written for this project. |
 | `noVNC/app/aos-audio.js`, `noVNC/index.vnc` | vendored into assets | GPL-2.0-only | Written for this project (M5A/M4 audio player + root landing redirect). Served alongside noVNC. |
+| Offline User Manual & screenshots | `doc/manual.html`, `doc/manual.pdf`, `doc/manual-assets/` | GPL-2.0-only | Written and captured for this project (PDF embeds DejaVu Sans, Bitstream Vera / Arev permissive font license; not bundled in the APK). |
 
 ## Vendored / submodule dependencies
 

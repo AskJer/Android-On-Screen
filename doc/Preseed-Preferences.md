@@ -1,30 +1,26 @@
 # Preseed Preferences
 
-DroidVNC-NG can be supplied with defaults for preferences that apply if preferences
-were not changed by the user.
+Android-On-Screen can be supplied with default preferences that apply if preferences
+were not yet changed by the user.
 
 ## Via JSON File
-A file named `defaults.json` needs to created under
-`<external files directory>/Android/data/net.christianbeier.droidvnc_ng/files/` where
-depending on your device, `<external files directory>` is something like `/storage/emulated/0` if
-the device shows two external storages or simply `/sdcard` if the device has one external storage.
+Create a file named `defaults.json` under
+`<external files directory>/Android/data/com.androidonscreen.app/files/` where
+`<external files directory>` is typically `/storage/emulated/0` or `/sdcard`.
 
-An example `defaults.json` with completely new defaults (not all entries need to be provided) is:
+An example `defaults.json` (only the entries you want to override need to be provided):
 
 ```json
 {
-    "interfaceName": "wlan0",
-    "port": 5901,
-    "portReverse": 5555,
-    "portRepeater": 5556,
+    "port": 5900,
     "scaling": 0.7,
     "viewOnly": false,
-    "showPointers": true,
+    "showPointers": false,
     "fileTransfer": true,
+    "audio": true,
+    "muteLocal": true,
     "password": "supersecure",
     "accessKey": "evenmoresecure",
-    "startOnBoot": true,
-    "startOnBootDelay": 0,
     "chordRecents": "Control_L+Shift_L+Escape",
     "chordHome": "Home",
     "chordBack": "Escape",
@@ -34,13 +30,21 @@ An example `defaults.json` with completely new defaults (not all entries need to
     "chordRotate": "Control_L+Alt_L+Delete"
 }
 ```
+
+**Notes on security & retired upstream keys:**
+- `port` must be between `1100` and `65534` (browser HTTP uses `port - 100`; Audio WebSocket uses `port + 1`).
+- `password` is mandatory — Android-On-Screen refuses to start the server without a non-empty password.
+- `audio` and `muteLocal` apply on Android 10+ (API 29+) only; they are ignored on Android 7–9.
+- `interfaceName` is overridden at runtime by LAN-only WiFi enforcement (`TRANSPORT_WIFI`).
+- `portReverse`, `portRepeater`, `startOnBoot`, and `startOnBootDelay` are retained in `Defaults.kt` for JSON schema compatibility only — outbound WAN connections and boot-time auto-start are disabled in Android-On-Screen.
+
 The `chord*` values are the key combinations a VNC client can use to trigger a keyboard shortcut
 action. A chord is one or more keys joined with `+`, each named after its X11 keysym with the `XK_`
 prefix stripped, matched case-sensitively:
 
 * any of the modifiers `Control_L`/`Control_R`, `Alt_L`/`Alt_R`, `Shift_L`/`Shift_R` -- either side
   matches, and they may appear in any order
-* one trigger key, which can be **any** X11 key name, not only the ones the in-app picker provides. 
+* one trigger key, which can be **any** X11 key name, not only the ones the in-app picker provides.
   See [rfb/keysym.h](https://github.com/LibVNC/libvncserver/blob/master/include/rfb/keysym.h) for
   the full set.
 
@@ -53,6 +57,6 @@ binding keys that get typed.
 **NOTE**: `chordRotate` only has an effect on RK3288-based devices with a portrait-in-landscape display quirk; on other hardware the setting is ignored.
 
 ## Via Managed App Restrictions
-If you are using a device owner app, you can also preseed the preferences via [managed app restrictions](https://developer.android.com/work/managed-configurations). The same keys as in the JSON file above can be used.
+If you are using a device owner app, you can also preseed preferences via [managed app restrictions](https://developer.android.com/work/managed-configurations) (defined in `app/src/main/res/xml/app_restrictions.xml`).
 
 **NOTE**: Updates to app restrictions are only applied when the service restarts.

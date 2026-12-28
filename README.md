@@ -39,17 +39,21 @@ mouse, keyboard, and touch control.
 No accounts. No cloud. No client software to install on your device. Nothing leaves your LAN.
 
 > **Project status: v1.0.0 feature-complete, verified across a five-device Android 7–15 fleet,
-> and Play Store release-prepped.**
+> signed for release, and live on the web.**
 > Built on [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3 with this project's
 > additions: LAN-only enforcement, mandatory password gate, URL-first UX (bare connect URL +
 > QR + on-device connection-activity log), authenticated audio streaming with a 4-mode output
-> selector on Android 10+, and a multi-threaded HTTP server — all implemented and verified in
-> live web browser sessions across Android 7, 9, 10, 14, and 15.
+> selector on Android 10+, strictly manual startup (nothing runs at boot), and a multi-threaded
+> HTTP server — all implemented and verified across Android 7, 9, 10, 14, and 15.
+> Both websites (`androidonscreen.com` and `app.androidonscreen.com`), the self-hosted signed
+> APK, the illustrated User Manual (`./doc/manual.html` and `./doc/manual.pdf`), and the signed
+> Play Store bundle (`.aab`, package `com.androidonscreen.app` verified on Android Developer
+> Console) are ready; Google Play Console ID verification and Closed Testing are in progress.
 > See [Plan.md](Plan.md) for the roadmap and [doc/PLAY-STORE-RELEASE.md](doc/PLAY-STORE-RELEASE.md)
-> for the Google Play submission checklist.
+> for the Google Play submission status.
 
 - **Website:** https://androidonscreen.com (Direct APK: https://androidonscreen.com/download/)
-- **User Manual:** [doc/manual.html](doc/manual.html) / [doc/manual.pdf](doc/manual.pdf) (online at https://app.androidonscreen.com/manual/)
+- **User Manual (offline in repo):** [./doc/manual.html](doc/manual.html) &middot; [./doc/manual.pdf](doc/manual.pdf) (online at https://app.androidonscreen.com/manual/)
 - **Support:** https://app.androidonscreen.com/support/ &middot; support@androidonscreen.com
 - **Privacy Policy:** [PRIVACY.md](PRIVACY.md) (published at https://androidonscreen.com/privacy/)
 
@@ -206,7 +210,12 @@ vendors and modifies. See [COPYING](COPYING) for the full license text and
 In short: you are free to use, modify, and redistribute this project, including commercially,
 provided that redistributed versions remain GPL-2.0 open source and include their source.
 
-## Roadmap
+## Documentation & Roadmap
 
-See [Plan.md](Plan.md) for the living roadmap: environment audit, milestone plan (M0–M5),
-architecture decisions, and open questions.
+- **User Manual (HTML):** [./doc/manual.html](doc/manual.html) — Complete self-contained offline walkthrough with 25 live screenshots across Android 7.1.2, 9, 10, 14, and 15 plus browser sessions (also hosted at https://app.androidonscreen.com/manual/)
+- **User Manual (PDF):** [./doc/manual.pdf](doc/manual.pdf) — Printable 9-page illustrated PDF edition (online at https://app.androidonscreen.com/manual/manual.pdf)
+- **Roadmap:** [Plan.md](Plan.md) — Environment audit, milestone history (M0–M5), architecture decisions, and acceptance checklist
+- **Privacy Policy:** [PRIVACY.md](PRIVACY.md) — Published at https://androidonscreen.com/privacy/
+- **Play Store Release Guide:** [doc/PLAY-STORE-RELEASE.md](doc/PLAY-STORE-RELEASE.md) — Keystore, signed `.aab`, Play Console declarations, and rollout checklist
+- **License Audit:** [doc/LICENSES.md](doc/LICENSES.md) — Component-by-component GPL-2.0-only compliance audit
+- **Automation & Preseeding:** [doc/Intent-Interface.md](doc/Intent-Interface.md) · [doc/Preseed-Preferences.md](doc/Preseed-Preferences.md)

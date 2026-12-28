@@ -7,12 +7,16 @@
 macOS (Apple Mac), Linux, Chromebook, other phones/tablets, even smart TVs with browsers —
 via a VNC-style onscreen interface, LAN-only.
 
-**Status:** M0, M1 (security core), M2 (URL-first UX), M3 (five-device fleet + tab titles),
-M5A/M5B audio, M5 backlog closure, and M4 hardening + Priority 2/3 packaging polish are all
-complete. Five-device fleet (Android 7.1.2 / 9 / 10 / 14 / 15) live; Android 7 HTTP
-truncation/concurrency bug fixed (`httpd.c` multi-threaded + `shutdown(SHUT_WR)` drain),
-and all web/app audio UI is cleanly hidden on unsupported devices (Android 7–9). Next up:
-final owner M4 browser-matrix acceptance pass for v1.0.0.
+**Status:** All engineering milestones — M0, M1 (security core), M2 (URL-first UX), M3
+(five-device fleet + tab titles), M5A/M5B audio, M5 backlog closure, M4 hardening + Priority 2/3
+packaging polish, and no-boot-startup hardening — are complete. Both live websites
+(`https://androidonscreen.com` and `https://app.androidonscreen.com`), the self-hosted signed
+APK, the illustrated User Manual ([`./doc/manual.html`](doc/manual.html) and
+[`./doc/manual.pdf`](doc/manual.pdf), also hosted at `https://app.androidonscreen.com/manual/`),
+the upload keystore, and the signed Play Store `.aab` (`com.androidonscreen.app`, verified on
+Android Developer Console) are live/ready. Remaining for v1.0.0 Play Store launch: Google Play
+Console ID verification, unlisted Accessibility/FGS demo video, owner cross-browser matrix
+acceptance pass, and Closed Testing.
 
 ---
 
@@ -282,16 +286,28 @@ and ship complete corresponding source.
       concurrent burst green on all five) AND **owner confirmed all five Android devices
       (Android 7.1.2, 9, 10, 14, 15) functioning as expected through live web browser
       connections (2026-12-27)**.
-- [x] Google Play Store release prep (2026-12-27): permanent package ID `com.androidonscreen.app`,
-      Android TV `LEANBACK_LAUNCHER` kept with rebranded `banner.png`, prominent in-app
-      AccessibilityService disclosure dialog (`InputRequestActivity`) with explicit Continue /
-      Decline consent, in-app Privacy Policy button (`https://androidonscreen.com/privacy/`),
-      `PRIVACY.md`, `doc/PLAY-STORE-RELEASE.md`, Play Store graphics (`icon.png`,
-      `featureGraphic.png`, `tvBanner.png`), live phone screenshots, and verified signed-ready
-      `bundleRelease` (`.aab`). Remaining owner steps before Play upload: publish websites at
-      `https://androidonscreen.com`, `https://androidonscreen.com/privacy/`, and
-      `https://app.androidonscreen.com`, generate upload keystore, record Accessibility/FGS
-      demo video, and run Play Console closed testing.
+- [x] Live websites, self-hosted APK & illustrated User Manual (2026-12-27):
+      published `https://androidonscreen.com` (landing page, `/download/` hosting signed
+      `Android-On-Screen-1.0.0.apk` + `.sha256`, `/privacy/`), `https://app.androidonscreen.com`
+      (companion hub, `/manual/`, `/manual/manual.pdf`, `/support/`), and created
+      `support@androidonscreen.com`. Offline self-contained copies of the illustrated 25-figure
+      User Manual are checked into the repository at [`./doc/manual.html`](doc/manual.html),
+      [`./doc/manual.pdf`](doc/manual.pdf), and `doc/manual-assets/` (mirrored live at
+      `https://app.androidonscreen.com/manual/`).
+- [x] Google Play Store release prep (2026-12-27–28): permanent package ID
+      `com.androidonscreen.app`, Android TV `LEANBACK_LAUNCHER` kept with rebranded
+      `banner.png`, prominent in-app AccessibilityService disclosure dialog
+      (`InputRequestActivity`) with explicit Continue / Decline consent, in-app Privacy Policy
+      button (`https://androidonscreen.com/privacy/`), `PRIVACY.md`,
+      [`doc/PLAY-STORE-RELEASE.md`](doc/PLAY-STORE-RELEASE.md), Play Store graphics
+      (`icon.png`, `featureGraphic.png`, `tvBanner.png`), live phone screenshots, upload
+      keystore + gitignored `keystore.properties` configured, signed `app-release.apk` and
+      `app-release.aab` built and verified, and `com.androidonscreen.app` + SHA-256 certificate
+      fingerprint `Verified` on Android Developer Console. **Remaining owner steps before Play
+      Store production launch:** wait for Google Play Console ID verification
+      (`askjerdevelopment@gmail.com`), record/upload the 45–60 s unlisted YouTube
+      Accessibility/FGS demo video, finish the owner cross-browser matrix pass below, verify
+      off-repo keystore backup, and complete Play Console Closed Testing (12+ testers, 14 days).
 - [x] M4 hardening sprint (C1–C12, 2026-12-27): all security/stability findings from the
       review closed — vendored noVNC/libvncserver in-tree (`7ee8b49`), audio-WS WiFi bind +
       fail-closed LanGuard peer filter (`dd12da7`), nonce/SHA-256 challenge-response auth
@@ -791,7 +807,22 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   - Verified `audio-ui-test.js` (36/36), `testDebugUnitTest` (74/74), `assembleDebug`,
     `assembleRelease`, and `bundleRelease` (`app-release.aab` with 16 KB aligned `.so` libs
     and rebranded `banner.png`).
-- **2026-12-28** — **Remove all boot-time / unattended background startup (owner request):**
+- **2026-12-27** — **Live websites, upload keystore, signed release build & illustrated User
+  Manual (`1be9a39`, `756bb1c`):**
+  - Added `websites/` to `.gitignore` and deployed both Node.js sites on DreamHost VPS:
+    `https://androidonscreen.com` (landing page, `/download/` with signed
+    `Android-On-Screen-1.0.0.apk` + `.sha256`, `/privacy/`) and
+    `https://app.androidonscreen.com` (companion hub, `/manual/`, `/manual/manual.pdf`,
+    `/support/`), with `support@androidonscreen.com` active.
+  - Configured owner's RSA-4096 PKCS12 upload keystore via gitignored `keystore.properties`,
+    built signed `app-release.apk` and `app-release.aab`, and verified `com.androidonscreen.app`
+    + SHA-256 certificate fingerprint on the Android Developer Console.
+  - Captured 25 step-by-step screenshots across Android 7.1.2, 9, 10, 14, 15 and live browser
+    views, generated the illustrated HTML manual and 9-page printable PDF (ReportLab + DejaVu
+    Sans), published them to `https://app.androidonscreen.com/manual/`, and committed full
+    offline copies at `./doc/manual.html`, `./doc/manual.pdf`, and `doc/manual-assets/`.
+- **2026-12-28** — **Remove all boot-time / unattended background startup (`8cc5ec0`, owner
+  request) & full documentation sync:**
   - Removed `RECEIVE_BOOT_COMPLETED`, `OnBootReceiver` (`BOOT_COMPLETED`), and
     `OnPackageReplacedReceiver` (`MY_PACKAGE_REPLACED`) from `AndroidManifest.xml` and deleted
     `app/src/main/java/com/androidonscreen/app/autostart/`.
@@ -800,5 +831,11 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
     the user explicitly opens the app and taps Start.
   - Set `Defaults.startOnBoot = false`, removed Start on Boot / Start Delay UI rows and
     managed-config entries from `activity_main.xml`, `MainActivity.java`, and
-    `app_restrictions.xml`, and updated `PRIVACY.md`, `README.md`, Play listing, and live
+    `app_restrictions.xml`, rebuilt signed release `.apk` (redeployed to
+    `https://androidonscreen.com/downloads/Android-On-Screen-1.0.0.apk`) and `.aab`, and
+    updated `PRIVACY.md`, `README.md`, Play listing, and live
     `https://androidonscreen.com/privacy/`.
+  - Synced all documentation (`README.md`, `Plan.md`, `doc/PLAY-STORE-RELEASE.md`,
+    `doc/Intent-Interface.md`, `doc/Preseed-Preferences.md`, `doc/LICENSES.md`, plus
+    `./doc/manual.html`, `./doc/manual.pdf`, and the live hosted manual on
+    `https://app.androidonscreen.com/manual/`) to reflect the current v1.0.0 state.

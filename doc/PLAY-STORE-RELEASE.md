@@ -9,34 +9,36 @@ This guide covers every technical, asset, signing, website, and Google Play Cons
 | Field | Value |
 |---|---|
 | **App Name** | `Android-On-Screen` |
-| **Package Name (`applicationId`)** | `com.androidonscreen.app` (permanent once uploaded to Play Console) |
+| **Package Name (`applicationId`)** | `com.androidonscreen.app` (permanent; verified on Android Developer Console) |
 | **Version** | `versionName "1.0.0"`, `versionCode 68` (`app/build.gradle`) |
 | **SDK Targets** | `minSdk 24` (Android 7.0), `targetSdk 36`, `compileSdk 37` |
 | **ABIs & 16 KB Alignment** | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` — ELF segments verified `0x4000` (16 KB aligned) |
 | **Native Debug Symbols** | `debugSymbolLevel = 'FULL'` (embedded automatically in `.aab`) |
 | **Form Factors** | Phones, Tablets, and **Android TV** (`LEANBACK_LAUNCHER` + `mipmap-xhdpi/banner.png`) |
-| **Website** | `https://androidonscreen.com` |
-| **Web Subdomain** | `https://app.androidonscreen.com` |
+| **Website & Self-Hosted APK** | `https://androidonscreen.com` (`https://androidonscreen.com/download/`) |
+| **Companion Web Subdomain** | `https://app.androidonscreen.com` (`/manual/`, `/support/`) |
+| **User Manual (offline & online)** | `./doc/manual.html` & `./doc/manual.pdf` (`https://app.androidonscreen.com/manual/`) |
 | **Privacy Policy URL** | `https://androidonscreen.com/privacy/` |
 | **Support Email** | `support@androidonscreen.com` |
+| **Developer Account** | `askjerdevelopment@gmail.com` |
 | **Source & License** | `https://github.com/AskJer/Android-On-Screen` (`GPL-2.0-only`) |
 
 ---
 
-## 2. Pre-Submission Website Checklist (Before Uploading to Play Console)
+## 2. Pre-Submission Website Checklist (Complete — Live over HTTPS)
 
-Google Play reviewers and automated policy checks fetch your Privacy Policy URL and verify your website/domain. Publish these pages on DreamHost before submitting for review:
+Google Play reviewers and automated policy checks fetch your Privacy Policy URL and verify your website/domain. All four items are published and verified over HTTPS on DreamHost:
 
-1. **`https://androidonscreen.com`** — Main landing page describing Android-On-Screen, linking to the Privacy Policy, GitHub source (GPL-2.0-only), and `support@androidonscreen.com`.
-2. **`https://androidonscreen.com/privacy/`** — Publish the exact contents of [`PRIVACY.md`](../PRIVACY.md) over HTTPS (HTTP 200, no login wall, no redirect errors, mobile-readable). Verify that tapping **Privacy Policy** inside the app opens this page cleanly.
-3. **`https://app.androidonscreen.com`** — Live helper/docs or web landing page (replace the default DreamHost placeholder before submission).
-4. **`support@androidonscreen.com`** — Confirm inbound email delivery works (Play Console sends verification/user-support correspondence here).
+1. [x] **`https://androidonscreen.com`** — Live landing page + self-hosted signed APK download page (`/download/`, serving `Android-On-Screen-1.0.0.apk` and `.sha256`), linking to the Privacy Policy, GitHub source (GPL-2.0-only), and `support@androidonscreen.com`.
+2. [x] **`https://androidonscreen.com/privacy/`** — Serves [`PRIVACY.md`](../PRIVACY.md) over HTTPS (HTTP 200, no login wall, mobile-readable). Tapping **Privacy Policy** inside the app opens this page cleanly.
+3. [x] **`https://app.androidonscreen.com`** — Live companion hub hosting the illustrated User Manual (`/manual/` + downloadable `/manual/manual.pdf`, mirrored in `./doc/manual.html` and `./doc/manual.pdf`) and Support Center (`/support/`).
+4. [x] **`support@androidonscreen.com`** — Created and active for Play Console and user-support correspondence.
 
 ---
 
-## 3. Generate Upload Keystore & Build Signed Release Bundle (`.aab`)
+## 3. Upload Keystore & Signed Release Bundle (`.aab`) — Configured & Built
 
-Google Play requires **Android App Bundle (`.aab`)** format signed with an upload key (Google manages the final distribution signing key via **Play App Signing**).
+Google Play requires **Android App Bundle (`.aab`)** format signed with an upload key (Google manages the final distribution signing key via **Play App Signing**). The RSA-4096 PKCS12 upload keystore and local gitignored `keystore.properties` are configured, signed `app-release.aab` and `app-release.apk` have been built and verified, and `com.androidonscreen.app` + its SHA-256 certificate fingerprint are **Verified** on the Android Developer Console. Keep the reference commands below for future releases.
 
 > **Keep your keystore and passwords outside the git repository** (e.g. `~/android-keys/`) and back them up in at least two secure locations (password manager + encrypted backup). Never commit `keystore.properties`, `*.jks`, or `*.keystore` (already listed in `.gitignore`).
 
@@ -171,13 +173,15 @@ Include a short reviewer note in Play Console release notes / App Access:
 
 ## 7. Pre-Upload Verification Checklist
 
-Before uploading `app-release.aab` to Play Console, confirm every box:
+Current release status before uploading `app-release.aab` to Play Console:
 
-- [ ] `https://androidonscreen.com`, `https://androidonscreen.com/privacy/`, and `https://app.androidonscreen.com` are live over HTTPS (no DreamHost placeholder pages).
-- [ ] `support@androidonscreen.com` receives test mail cleanly.
-- [ ] `./gradlew testDebugUnitTest` passes (all JVM unit tests green).
-- [ ] `node tools/test-client/audio-ui-test.js` passes (36/36 green).
-- [ ] `./gradlew bundleRelease` succeeds with `keystore.properties` and `jarsigner -verify` passes on `app-release.aab`.
-- [ ] Installed release build tested on at least one Android 10+ device (screen + input + audio + Privacy Policy link + Accessibility disclosure dialog) and one Android 7–9 device (screen + input + audio controls hidden).
-- [ ] Unlisted YouTube demo video uploaded and verified playable in an incognito browser window.
-- [ ] Keystore (`*.jks`) and passwords securely backed up outside the repository.
+- [x] `https://androidonscreen.com` (`/`, `/download/`, `/privacy/`) and `https://app.androidonscreen.com` (`/`, `/manual/`, `/manual/manual.pdf`, `/support/`) are live and verified over HTTPS.
+- [x] `support@androidonscreen.com` is created.
+- [x] `./gradlew testDebugUnitTest` passes (74/74 JVM unit tests green).
+- [x] `node tools/test-client/audio-ui-test.js` passes (36/36 green).
+- [x] `./gradlew bundleRelease` succeeds with `keystore.properties`, signed `app-release.aab` & `app-release.apk` verified, and `com.androidonscreen.app` + SHA-256 certificate fingerprint `Verified` on Android Developer Console.
+- [ ] Google Play Console ID verification complete for `askjerdevelopment@gmail.com`.
+- [ ] Final cross-browser acceptance pass + latest no-boot release build spot-checked on at least one Android 10+ device (screen + input + audio + Privacy Policy link + Accessibility disclosure dialog) and one Android 7–9 device (screen + input + audio controls hidden).
+- [ ] Unlisted YouTube Accessibility/FGS demo video recorded, uploaded, and verified playable in an incognito browser window.
+- [ ] Keystore (`*.jks`) and passwords confirmed backed up in two secure locations outside the repository.
+- [ ] Signed `app-release.aab` uploaded to Play Console Closed Testing (12+ testers for 14 consecutive days) and Production release submitted.
