@@ -65,20 +65,22 @@ public class InputRequestActivity extends AppCompatActivity {
         int msg;
         if (inputRequested && startOnBootRequested) {
             // input and boot requested
-            msg = R.string.input_a11y_msg_input_and_boot;
+            msg = R.string.input_a11y_disclosure_msg_input_and_boot;
         } else if (inputRequested) {
             // input requested
-            msg = R.string.input_a11y_msg_input;
+            msg = R.string.input_a11y_disclosure_msg_input;
         } else {
             // boot requested
-            msg = R.string.input_a11y_msg_boot;
+            msg = R.string.input_a11y_disclosure_msg_boot;
         }
 
+        // Prominent in-app disclosure + explicit Accept/Decline consent required before
+        // directing the user to Android Accessibility Settings.
         new AlertDialog.Builder(this)
                 .setCancelable(false)
-                .setTitle(R.string.input_a11y_title)
+                .setTitle(R.string.input_a11y_disclosure_title)
                 .setMessage(msg)
-                .setPositiveButton(R.string.yes, (dialog, which) -> {
+                .setPositiveButton(R.string.input_a11y_disclosure_accept, (dialog, which) -> {
                     Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
 
                     // highlight entry on some devices, see https://stackoverflow.com/a/63214655/361413
@@ -106,7 +108,7 @@ public class InputRequestActivity extends AppCompatActivity {
                                 })
                                 .show();
                 })
-                .setNegativeButton(getString(R.string.no), (dialog, which) -> {
+                .setNegativeButton(R.string.input_a11y_disclosure_decline, (dialog, which) -> {
                     if (!mSkipPost) {
                         postResult(this, false);
                     }

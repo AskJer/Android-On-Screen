@@ -731,13 +731,25 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:padding="10dp"
-            android:autoLink="web" />
+            android:autoLink="web|email" />
+
+        <Button
+            android:id="@+id/privacy_policy"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="4dp"
+            android:layout_gravity="center_horizontal"
+            android:text="@string/main_activity_privacy_policy_button"
+            style="@style/MainButtonStyle"
+            />
 
         <Button
             android:id="@+id/survey"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_margin="10dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="10dp"
             android:layout_gravity="center_horizontal"
             android:text="@string/main_activity_survey_button"
             style="@style/MainButtonStyle"

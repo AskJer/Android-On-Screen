@@ -179,6 +179,15 @@ public class MainActivity extends AppCompatActivity {
 
         });
 
+        Button buttonPrivacy = findViewById(R.id.privacy_policy);
+        buttonPrivacy.setOnClickListener(view -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.privacy_policy_url))));
+            } catch (Exception e) {
+                Log.w(TAG, "could not open privacy policy URL: " + e);
+            }
+        });
+
         Button buttonSurvey = findViewById(R.id.survey);
         buttonSurvey.setOnClickListener(view -> {
             try {
@@ -472,14 +481,20 @@ public class MainActivity extends AppCompatActivity {
         // Setup About text
         SpannableString aboutText = new SpannableString(getString(R.string.main_activity_about, BuildConfig.VERSION_NAME));
         int versionStart = getString(R.string.main_activity_about).indexOf("%1$s");
-        int versionEnd =  versionStart + BuildConfig.VERSION_NAME.length();
-        ClickableSpan versionSpan = new ClickableSpan() {
-            @Override
-            public void onClick(@NonNull View widget) {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AskJer/Android-On-Screen/releases")));
-            }
-        };
-        aboutText.setSpan(versionSpan, versionStart, versionEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int versionEnd = versionStart + BuildConfig.VERSION_NAME.length();
+        if (versionStart >= 0 && versionEnd <= aboutText.length()) {
+            ClickableSpan versionSpan = new ClickableSpan() {
+                @Override
+                public void onClick(@NonNull View widget) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AskJer/Android-On-Screen/releases")));
+                    } catch (Exception e) {
+                        Log.w(TAG, "could not open releases URL: " + e);
+                    }
+                }
+            };
+            aboutText.setSpan(versionSpan, versionStart, versionEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         TextView about = findViewById(R.id.about);
         about.setText(aboutText);
 
