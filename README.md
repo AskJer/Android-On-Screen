@@ -48,9 +48,10 @@ No accounts. No cloud. No client software to install on your device. Nothing lea
 > See [Plan.md](Plan.md) for the roadmap and [doc/PLAY-STORE-RELEASE.md](doc/PLAY-STORE-RELEASE.md)
 > for the Google Play submission checklist.
 
-- **Website:** https://androidonscreen.com
+- **Website:** https://androidonscreen.com (Direct APK: https://androidonscreen.com/download/)
+- **User Manual:** [doc/manual.html](doc/manual.html) / [doc/manual.pdf](doc/manual.pdf) (online at https://app.androidonscreen.com/manual/)
+- **Support:** https://app.androidonscreen.com/support/ &middot; support@androidonscreen.com
 - **Privacy Policy:** [PRIVACY.md](PRIVACY.md) (published at https://androidonscreen.com/privacy/)
-- **Support:** support@androidonscreen.com
 
 ## How it works
 

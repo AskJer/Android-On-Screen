@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>User Manual — Android-On-Screen v1.0.0 (Android 7–15+ &amp; Android TV)</title>
+  <meta name="description" content="Complete illustrated step-by-step installation, activation, permissions, audio streaming, and troubleshooting manual for Android-On-Screen across Android 7 through 15+." />
+  <link rel="canonical" href="https://app.androidonscreen.com/manual/" />
+  <link rel="icon" type="image/png" href="manual-assets/icon.png" />
+  <link rel="stylesheet" href="manual-assets/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="https://app.androidonscreen.com/">
+        <img src="manual-assets/icon.png" alt="Android-On-Screen icon" width="34" height="34" />
+        <span>Android-On-Screen Docs</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="https://androidonscreen.com/">Home</a>
+        <a href="https://androidonscreen.com/download/">Download</a>
+        <a href="manual.html" aria-current="page">Manual</a>
+        <a href="https://app.androidonscreen.com/support/">Support</a>
+        <a href="https://androidonscreen.com/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <section class="hero-banner" aria-labelledby="manual-title">
+      <h1 id="manual-title">Android-On-Screen User Manual</h1>
+      <p>
+        Complete step-by-step guide showing exactly what to expect during installation,
+        permissions activation, daily browser use, audio streaming, and troubleshooting across
+        <strong>Android 7.0 through Android 15+</strong> and <strong>Android TV</strong>.
+      </p>
+      <div class="hero-pills">
+        <span class="hero-pill">Version 1.0.0</span>
+        <span class="hero-pill">25 Real Device &amp; Browser Screenshots</span>
+        <span class="hero-pill">Android 7 – 15+ &amp; TV</span>
+        <span class="hero-pill">Printable 9-Page PDF</span>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-teal" href="manual.pdf" download="Android-On-Screen-Manual.pdf">
+          Download Illustrated Manual (PDF, 2.3 MB)
+        </a>
+        <a class="btn btn-ghost" href="manual.pdf">View PDF in Browser</a>
+        <a class="btn btn-ghost" href="https://app.androidonscreen.com/support/">Support Center</a>
+      </div>
+    </section>
+
+    <nav class="toc-card" aria-label="Manual Table of Contents">
+      <div class="toc-title">Jump to Chapter</div>
+      <div class="toc-links">
+        <a href="#overview">1. Overview &amp; Version Matrix</a>
+        <a href="#install">2. Installing &amp; Sideloading</a>
+        <a href="#first-launch">3. First Launch &amp; Password Gate</a>
+        <a href="#activation">4. Activation (Android 13–15+)</a>
+        <a href="#older-android">5. Android 7–14 Differences</a>
+        <a href="#browser-features">6. Browser, Audio &amp; Shortcuts</a>
+        <a href="#tv-troubleshooting">7. Android TV &amp; Troubleshooting</a>
+      </div>
+    </nav>
+
+    <!-- CHAPTER 1 -->
+    <section class="card card--accent" id="overview">
+      <h2>1. Overview &amp; Android Version Compatibility</h2>
+      <p>
+        Android-On-Screen turns your Android phone, tablet, or Android TV into a self-contained
+        local-network remote control server. Open the URL shown on your Android screen in any
+        modern web browser on the same WiFi network (Windows, macOS, Linux, Chromebook, iOS,
+        Android, or a smart TV), enter your password, and control your device with nothing
+        installed on the viewing device.
+      </p>
+      <div class="callout">
+        <strong>Core Guarantees:</strong> Strictly WiFi LAN-only (binds to your active WiFi
+        interface and rejects off-subnet peers fail-closed) &middot; Mandatory password on every
+        VNC and audio session &middot; Zero accounts, zero cloud servers, zero analytics, zero ads
+        &middot; Open source (<code>GPL-2.0-only</code>).
+      </div>
+
+      <h3>What Differs Across Android Versions (Android 7 – 15+)</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Feature / System Prompt</th>
+              <th>Android 7 – 9 (API 24–28)</th>
+              <th>Android 10 – 12 (API 29–32)</th>
+              <th>Android 13 – 15+ (API 33–36)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Browser Screen &amp; Input</strong></td>
+              <td>Full support (noVNC)</td>
+              <td>Full support (noVNC)</td>
+              <td>Full support (noVNC)</td>
+            </tr>
+            <tr>
+              <td><strong>Playback Audio Streaming</strong></td>
+              <td>Unavailable — UI hidden; phone audio untouched</td>
+              <td>Supported (<code>AudioPlaybackCapture</code> + 4-mode selector)</td>
+              <td>Supported (<code>AudioPlaybackCapture</code> + 4-mode selector)</td>
+            </tr>
+            <tr>
+              <td><strong>Silence Phone While Streaming</strong></td>
+              <td>Hidden (N/A)</td>
+              <td>Supported (auto-restores on disconnect)</td>
+              <td>Supported (auto-restores on disconnect)</td>
+            </tr>
+            <tr>
+              <td><strong>RECORD_AUDIO Prompt</strong></td>
+              <td>Never requested</td>
+              <td>Requested once for playback capture (no mic)</td>
+              <td>Requested once for playback capture (no mic)</td>
+            </tr>
+            <tr>
+              <td><strong>Notifications Permission</strong></td>
+              <td>Granted automatically</td>
+              <td>Granted automatically</td>
+              <td>Runtime prompt (<code>POST_NOTIFICATIONS</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>File Transfer Toggle</strong></td>
+              <td>Shown (Storage permission)</td>
+              <td>Shown (Storage permission)</td>
+              <td>Hidden (scoped storage; Downloads/Documents)</td>
+            </tr>
+            <tr>
+              <td><strong>Screen Capture Dialog</strong></td>
+              <td>"Start capturing everything" + Don't show again</td>
+              <td>"Exposing sensitive info" + Start now</td>
+              <td>Android 14/15 picker — keep <strong>Entire screen</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Sideloaded APK Accessibility</strong></td>
+              <td>Enable directly in Settings</td>
+              <td>Enable directly in Settings</td>
+              <td>Tap <strong>Allow restricted settings</strong> in App info first</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CHAPTER 2 -->
+    <section class="card" id="install">
+      <h2>2. Installing Android-On-Screen</h2>
+      <ul>
+        <li>
+          <strong>Option A — Google Play Store:</strong> Search for <strong>Android-On-Screen</strong>
+          (<code>com.androidonscreen.app</code>) and tap <strong>Install</strong>. Play Store
+          installs do not trigger Android 13+'s sideloaded "Restricted setting" lock.
+        </li>
+        <li>
+          <strong>Option B — Official Direct Signed APK:</strong> Download directly from
+          <a href="https://androidonscreen.com/download/">androidonscreen.com/download/</a> (with
+          published SHA-256 checksum &amp; signing certificate fingerprint). Open
+          <code>Android-On-Screen-1.0.0.apk</code>; if Android prompts you, enable
+          <strong>Install unknown apps</strong> for your browser or file manager, then tap
+          <strong>Install</strong>.
+        </li>
+      </ul>
+
+      <div class="callout callout--warn">
+        <strong>Important for Sideloaded APKs on Android 13, 14, and 15+ ("Restricted setting"):</strong><br />
+        When you install an APK outside Google Play on Android 13+, Android locks the Accessibility
+        switch with <em>"Restricted setting — For your security, this setting is currently
+        unavailable."</em> To unlock it once: open Android
+        <strong>Settings &rarr; Apps &rarr; See all apps &rarr; Android-On-Screen</strong>, tap the
+        <strong>three-dot menu (&vellip;)</strong> in the top-right corner, tap
+        <strong>Allow restricted settings</strong>, and confirm with your PIN or biometric. You can
+        then enable Accessibility normally.
+      </div>
+    </section>
+
+    <!-- CHAPTER 3 -->
+    <section class="card" id="first-launch">
+      <h2>3. First Launch &amp; Mandatory Password Gate</h2>
+      <p>
+        On first launch, you see the <strong>Settings</strong> section and the
+        <strong>Permissions Dashboard</strong>. Notice that <strong>Interface</strong> is locked
+        to <strong>WiFi (LAN-only)</strong> and all permissions start as <strong>DENIED</strong>.
+        For security, Android-On-Screen refuses to start until you set a password — pressing
+        <strong>START</strong> with an empty password stops immediately with an inline error and
+        alert dialog.
+      </p>
+      <div class="fig-grid fig-grid--3">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig01-a15-first-launch.webp" alt="Android 15 fresh launch Settings screen" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 1 (Android 15):</strong> Fresh launch Settings — WiFi (LAN-only), Port 5900, blank Password, and Audio Streaming on by default.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig02-a15-permissions-denied.webp" alt="Android 15 Permissions Dashboard with all permissions denied" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 2 (Android 15):</strong> Permissions Dashboard on first launch (all permissions DENIED) and the START button.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig03-a15-password-required.webp" alt="Android 15 Password required dialog" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 3 (Android 15):</strong> Mandatory password gate — pressing START with no password displays an inline error and dialog.</figcaption>
+        </figure>
+      </div>
+      <p>
+        <strong>Action:</strong> Tap <strong>Password</strong>, type a strong password (visible
+        while typing, masked automatically when unfocused), then tap <strong>START</strong> to
+        begin guided activation.
+      </p>
+    </section>
+
+    <!-- CHAPTER 4 -->
+    <section class="card" id="activation">
+      <h2>4. Step-by-Step Activation &amp; Permissions (Android 13 – 15+)</h2>
+      <p>
+        The first time you tap <strong>START</strong>, Android-On-Screen walks you through each
+        required permission in order. Accessibility, Notifications, and Playback Audio are one-time
+        grants that persist across reboots; Android asks for Screen Capture consent whenever you
+        start the server.
+      </p>
+
+      <h3>Step 4.1 — Accessibility Service Disclosure &amp; Activation (Remote Control)</h3>
+      <p>
+        Before opening Android Settings, Android-On-Screen shows a prominent in-app
+        <strong>Accessibility Service Disclosure</strong> confirming that Accessibility is used
+        solely to inject your remote touch, mouse, and keyboard input over your local WiFi network
+        and never collects, logs, stores, or transmits personal data. Tap <strong>CONTINUE</strong>
+        for full remote control (or <strong>DECLINE</strong> to use <strong>View Only</strong> mode).
+      </p>
+      <div class="fig-grid fig-grid--2">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig04-a15-a11y-disclosure.webp" alt="Prominent Accessibility Service Disclosure dialog" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 4:</strong> Prominent in-app Accessibility Service Disclosure. Tap CONTINUE for remote control or DECLINE for View Only mode.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig05-a15-a11y-settings.webp" alt="Android 15 Accessibility Settings showing Downloaded apps" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 5 (Android 15):</strong> Under Downloaded apps in Accessibility Settings, tap Android-On-Screen.</figcaption>
+        </figure>
+      </div>
+      <div class="fig-grid fig-grid--2">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig06-a15-a11y-service.webp" alt="Android 15 Use Android-On-Screen toggle page" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 6 (Android 15):</strong> Turn on Use Android-On-Screen (leave the floating shortcut toggle off).</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig07-a15-a11y-confirm.webp" alt="Android 15 Allow Android-On-Screen system confirmation dialog" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 7 (Android 15):</strong> System confirmation dialog — tap Allow, then press Back twice to return to Android-On-Screen.</figcaption>
+        </figure>
+      </div>
+
+      <h3>Step 4.2 — Notifications (Android 13+), Playback Audio (Android 10+) &amp; Screen Capture</h3>
+      <p>
+        Returning from Accessibility Settings triggers the remaining permission dialogs in sequence:
+      </p>
+      <div class="fig-grid fig-grid--2">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig08-a15-notif-prompt.webp" alt="Notifications disabled prompt" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 8 (Android 13–15):</strong> Notifications disabled prompt — tap YES so the persistent active-session notification appears.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig09-a15-notif-system.webp" alt="Android 15 system notification permission prompt" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 9 (Android 13–15):</strong> System notification dialog — tap Allow.</figcaption>
+        </figure>
+      </div>
+      <div class="fig-grid fig-grid--2">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig10-a15-record-audio.webp" alt="Android 15 Allow Android-On-Screen to record audio prompt" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 10 (Android 10–15):</strong> System "record audio" dialog — tap While using the app (used strictly for playback capture).</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig11-a15-mediaprojection-dropdown.webp" alt="Android 15 Screen Capture picker showing Entire screen vs A single app" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 11 (Android 15):</strong> Screen capture picker — keep <strong>Entire screen</strong> selected (not "A single app"), then tap Start.</figcaption>
+        </figure>
+      </div>
+
+      <div class="callout">
+        <strong>Why does Android ask to "record audio"?</strong> Android 10+ requires the
+        <code>RECORD_AUDIO</code> permission as a platform prerequisite for
+        <code>AudioPlaybackCapture</code> (capturing the device's own media output mix).
+        <strong>Android-On-Screen never accesses or records your physical microphone.</strong>
+        If you tap Don't allow (or disable Audio Streaming in Settings), screen and input control
+        continue working normally.
+      </div>
+      <div class="callout callout--warn">
+        <strong>Android 14 / 15 Screen Capture Tip:</strong> Always keep
+        <strong>Entire screen</strong> selected in Fig. 11. Selecting "A single app" restricts
+        capture to that one app and shows a black screen whenever you switch apps until capture is
+        restarted.
+      </div>
+    </section>
+
+    <!-- CHAPTER 5 -->
+    <section class="card" id="older-android">
+      <h2>5. What Looks Different on Android 7 – 14</h2>
+      <p>
+        Android-On-Screen automatically adapts to every supported Android release from Android 7.0
+        (Nougat) through Android 15+. Below is what you will see on Android 14, Android 10–12, and
+        Android 7–9.
+      </p>
+
+      <h3>Android 14 &amp; Android 10 – 12 (Playback Audio + Legacy File Access)</h3>
+      <p>
+        On <strong>Android 10 – 12</strong>, both <strong>File Transfer</strong> (with an optional
+        File access / Storage prompt) and <strong>Audio Streaming / Silence Phone While
+        Streaming</strong> appear in Settings. On <strong>Android 13+</strong>, File Transfer is
+        hidden because Android scoped storage handles Downloads/Documents without the legacy
+        storage permission.
+      </p>
+      <div class="fig-grid fig-grid--3">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig12-a14-mediaprojection.webp" alt="Android 14 screen capture dialog" width="480" height="1067" loading="lazy" />
+          <figcaption><strong>Fig. 12 (Android 14):</strong> Screen capture consent dialog (Cancel / Start now).</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig13-a10-settings.webp" alt="Android 10 Settings showing File Transfer and Audio Streaming" width="480" height="1093" loading="lazy" />
+          <figcaption><strong>Fig. 13 (Android 10):</strong> Settings showing both File Transfer and Audio Streaming / Silence Phone rows.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig14-a10-file-access.webp" alt="Android 10 File access disabled dialog" width="480" height="1093" loading="lazy" />
+          <figcaption><strong>Fig. 14 (Android 10–12):</strong> Optional File access prompt (shown on Android 7–12 only).</figcaption>
+        </figure>
+      </div>
+      <div class="fig-grid fig-grid--2">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig15-a10-mediaprojection.webp" alt="Android 10 Exposing sensitive info screen capture prompt" width="480" height="1093" loading="lazy" />
+          <figcaption><strong>Fig. 15 (Android 10–12):</strong> "Exposing sensitive info during casting/recording" — tap START NOW.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig16-a7-settings-no-audio.webp" alt="Android 7 Settings with audio rows hidden" width="480" height="853" loading="lazy" />
+          <figcaption><strong>Fig. 16 (Android 7–9):</strong> Audio settings rows are hidden below Android 10; phone audio stays untouched.</figcaption>
+        </figure>
+      </div>
+
+      <h3>Android 7 – 9 (Nougat / Oreo / Pie — Minimum Supported Floor)</h3>
+      <p>
+        Android 7, 8, and 9 predate Android's <code>AudioPlaybackCapture</code> API. On these
+        devices, Android-On-Screen hides all audio controls both in the app and in the web browser,
+        never asks for audio permissions, and leaves device audio alone — while delivering full
+        live screen streaming and remote input.
+      </p>
+      <div class="fig-grid fig-grid--3">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig17-a7-a11y-toggle.webp" alt="Android 7 Accessibility toggle page" width="480" height="853" loading="lazy" />
+          <figcaption><strong>Fig. 17 (Android 7.1.2):</strong> Accessibility toggle screen — flip OFF to ON and tap TURN ON.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig18-a7-mediaprojection.webp" alt="Android 7 screen capture dialog with Don't show again checkbox" width="480" height="853" loading="lazy" />
+          <figcaption><strong>Fig. 18 (Android 7–9):</strong> Classic screen capture prompt — optionally tick Don't show again and tap START NOW.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig19-a7-connect-card.webp" alt="Android 7 active Connect Card and QR code" width="480" height="853" loading="lazy" />
+          <figcaption><strong>Fig. 19 (Android 7.1.2):</strong> Active Connect Card, URL, and QR code working cleanly on Android 7.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- CHAPTER 6 -->
+    <section class="card" id="browser-features">
+      <h2>6. Connecting from Any Browser &amp; Using Features</h2>
+      <p>
+        Once started, the <strong>Connect Card</strong> appears at the top of Android-On-Screen
+        with your live WiFi URL (e.g. <code>http://192.168.0.164:5800/</code>), a
+        <strong>COPY URL</strong> button, a live client counter, and a scannable
+        <strong>QR code</strong>. Open that URL in any modern browser on the same WiFi network — it
+        redirects directly into the built-in HTML5 noVNC client and prompts for your password.
+      </p>
+      <div class="fig-grid fig-grid--3">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig20-a15-connect-card.webp" alt="Android 15 active Connect Card with QR code" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 20 (Android 15):</strong> Active Connect Card with URL, Copy URL, QR code, and active status bar icon.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig21-a15-connection-activity.webp" alt="Android 15 Permissions Dashboard and Connection activity log" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 21 (Android 15):</strong> Permissions Dashboard (GRANTED), Connection activity log (+ connect, - disconnect), and STOP.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig22-a15-keyboard-shortcuts.webp" alt="Android 15 Keyboard Shortcuts configuration screen" width="480" height="1075" loading="lazy" />
+          <figcaption><strong>Fig. 22 (Android 15):</strong> Customizable Keyboard Shortcuts (Recents, Home, Back, Power, Volume + Restore Defaults).</figcaption>
+        </figure>
+      </div>
+
+      <h3>What You See in the Web Browser (Android 10+ vs. Android 7 – 9)</h3>
+      <p>
+        Before you enter your password, only the browser credentials prompt appears (zero audio
+        UI or WebSocket audio traffic happens before login). Once authenticated, the browser
+        viewer automatically adapts to your device's Android version:
+      </p>
+      <div class="fig-grid fig-grid--wide-2">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig23-browser-login.webp" alt="Browser noVNC password prompt before authentication" width="960" height="651" loading="lazy" />
+          <figcaption><strong>Fig. 23 (Browser Login):</strong> Mandatory VNC password prompt — zero audio controls appear before you authenticate.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig25-browser-a9-no-audio.webp" alt="Live browser session connected to Android 9 showing clean screen with zero audio controls" width="960" height="651" loading="lazy" />
+          <figcaption><strong>Fig. 24 (Browser &rarr; Android 7 – 9):</strong> Live Android 9 screen with <strong>zero audio controls</strong> — audio UI stays hidden and phone audio is untouched.</figcaption>
+        </figure>
+      </div>
+      <div class="fig-grid fig-grid--wide-1">
+        <figure class="fig-card">
+          <img src="manual-assets/images/fig24-browser-a15-audio.webp" alt="Live browser session connected to Android 15 showing noVNC sidebar and bottom-right 4-mode audio selector" width="960" height="651" loading="lazy" />
+          <figcaption><strong>Fig. 25 (Browser &rarr; Android 10 – 15+):</strong> Live Android 15 screen in the browser with the left noVNC control sidebar open (Drag, Special Keys, Clipboard, Fullscreen, Settings, Disconnect) and the bottom-right <strong>4-mode audio selector</strong> (<code>mute</code> / <code>phone</code> / <code>both</code> / <code>client</code> + phone mute indicator).</figcaption>
+        </figure>
+      </div>
+
+      <h3>Browser 4-Mode Audio Output Selector (Android 10+)</h3>
+      <p>
+        After authenticating in the browser on an Android 10+ device, a compact
+        <strong>audio out</strong> selector appears in the bottom-right corner of the viewer (on
+        Android 7–9, zero audio UI appears). Click once anywhere on the remote screen to satisfy
+        browser autoplay policy and start sound playback. Your selection is remembered across
+        reloads:
+      </p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Audio Mode</th>
+              <th>Phone Speaker</th>
+              <th>Web Browser</th>
+              <th>Best Used When&hellip;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>mute</code></td>
+              <td>Silenced</td>
+              <td>Muted</td>
+              <td>You want complete silence on both devices while working.</td>
+            </tr>
+            <tr>
+              <td><code>phone</code></td>
+              <td>Audible</td>
+              <td>Muted</td>
+              <td>Phone is nearby or plugged into speakers; browser is visual-only.</td>
+            </tr>
+            <tr>
+              <td><code>both</code></td>
+              <td>Audible</td>
+              <td>Audible</td>
+              <td>Monitoring sound on both the Android device and your PC/TV.</td>
+            </tr>
+            <tr>
+              <td><code>client</code></td>
+              <td>Silenced</td>
+              <td>Audible</td>
+              <td>Listening exclusively through your computer/browser headphones or speakers.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Automatic volume restore:</strong> Whenever the phone speaker is silenced while
+        streaming, closing the browser tab, disconnecting, or pressing <strong>STOP</strong>
+        automatically restores the phone's previous media volume (unless you manually turned the
+        volume up on the phone yourself). <em>Note: DRM-protected streaming apps (e.g., Netflix)
+        opt out of Android's playback capture API and remain silent in the browser.</em>
+      </p>
+
+      <h3>Complete Settings Reference</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Setting</th>
+              <th>Range / Default</th>
+              <th>What It Does</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Interface</strong></td>
+              <td><code>WiFi (LAN-only)</code></td>
+              <td>Read-only security guarantee — always binds exclusively to active WiFi.</td>
+            </tr>
+            <tr>
+              <td><strong>Port</strong></td>
+              <td><code>1100–65534</code> (default <code>5900</code>)</td>
+              <td>Raw VNC port. Browser HTTP uses <code>port &minus; 100</code> (<code>5800</code>); Audio WebSocket uses <code>port + 1</code> (<code>5901</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>Password</strong></td>
+              <td>Required</td>
+              <td>Mandatory authentication for both VNC and Audio WebSocket connections.</td>
+            </tr>
+            <tr>
+              <td><strong>Intent API Access Key</strong></td>
+              <td>Auto-generated</td>
+              <td>Secret key required when automating Start/Stop via Android Intent broadcasts.</td>
+            </tr>
+            <tr>
+              <td><strong>Start on Boot / Delay</strong></td>
+              <td>Off / <code>0 s</code></td>
+              <td>Optionally starts the server after device reboot (requires Accessibility).</td>
+            </tr>
+            <tr>
+              <td><strong>File Transfer</strong></td>
+              <td>Android 7–12 only</td>
+              <td>Enables VNC file transfer (hidden on Android 13+).</td>
+            </tr>
+            <tr>
+              <td><strong>Scaling</strong></td>
+              <td><code>10% – 100%</code></td>
+              <td>Server-side downscaling to reduce WiFi bandwidth on high-resolution screens.</td>
+            </tr>
+            <tr>
+              <td><strong>View Only</strong></td>
+              <td>Off</td>
+              <td>Disables remote touch/keyboard input (works even without Accessibility).</td>
+            </tr>
+            <tr>
+              <td><strong>Mouse Cursors</strong></td>
+              <td>Off</td>
+              <td>Displays visual pointer dots on the Android screen for remote mouse cursors.</td>
+            </tr>
+            <tr>
+              <td><strong>Audio Streaming</strong></td>
+              <td>On (Android 10+)</td>
+              <td>Streams device playback audio over an authenticated WebSocket (hidden below API 29).</td>
+            </tr>
+            <tr>
+              <td><strong>Silence Phone While Streaming</strong></td>
+              <td>On (Android 10+)</td>
+              <td>Silences the phone speaker while a browser is streaming; auto-restores on disconnect.</td>
+            </tr>
+            <tr>
+              <td><strong>Keyboard Shortcuts</strong></td>
+              <td>Configurable</td>
+              <td>Maps PC keys to Recents (<code>Ctrl+Shift+Esc</code>), Home, Back (<code>Esc</code>), Power (<code>End</code>), and Volume.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CHAPTER 7 -->
+    <section class="card" id="tv-troubleshooting">
+      <h2>7. Android TV, Security Model &amp; Troubleshooting</h2>
+      <ul>
+        <li>
+          <strong>Android TV (Leanback):</strong> Android-On-Screen includes native Android TV
+          support (<code>LEANBACK_LAUNCHER</code>) with a dedicated 10-foot banner and D-pad focus
+          highlights. Navigate settings with your TV remote, press <strong>START</strong>, and
+          control the TV from any laptop or phone browser.
+        </li>
+        <li>
+          <strong>Multi-Device Control:</strong> Each Android device serves its own IP URL and
+          displays its device name in the browser tab title (e.g., <em>LG Stylo 6 -
+          Android-On-Screen</em>). Open multiple browser tabs to control several Android devices
+          side by side. Raw VNC desktop viewers can also connect directly to port <code>5900</code>.
+        </li>
+        <li>
+          <strong>Security &amp; LAN Threat Model:</strong> Every connection must come from the
+          same WiFi subnet (off-subnet peers are blocked fail-closed and recorded in
+          <strong>Connection activity</strong>) and must pass password authentication. Because v1.0
+          uses plaintext HTTP/WebSocket inside your LAN, use Android-On-Screen only on trusted
+          private WiFi networks you control.
+        </li>
+      </ul>
+
+      <h3>Quick Troubleshooting</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Symptom</th>
+              <th>Likely Cause &amp; Fix</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Browser cannot load <code>http://&lt;ip&gt;:5800/</code></strong></td>
+              <td>Confirm both devices are on the exact same WiFi network (not Guest WiFi with AP/Client Isolation) and disable VPNs on either device.</td>
+            </tr>
+            <tr>
+              <td><strong>"Restricted setting" on Accessibility (Android 13–15)</strong></td>
+              <td>Sideloaded APK protection: open <strong>Settings &rarr; Apps &rarr; Android-On-Screen &rarr; &vellip; menu &rarr; Allow restricted settings</strong>, then retry.</td>
+            </tr>
+            <tr>
+              <td><strong>Black screen when switching apps (Android 14/15)</strong></td>
+              <td>You selected "A single app" in Screen Capture. Press <strong>STOP</strong>, press <strong>START</strong>, and choose <strong>Entire screen</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>No sound in browser (Android 10+)</strong></td>
+              <td>Click anywhere inside the remote viewer once to unlock browser autoplay; confirm the bottom-right selector is set to <code>client</code> or <code>both</code>; note DRM apps block capture.</td>
+            </tr>
+            <tr>
+              <td><strong>No audio controls visible</strong></td>
+              <td>Expected on Android 7, 8, and 9 (<code>AudioPlaybackCapture</code> requires Android 10+), or when Audio Streaming is toggled off in Settings.</td>
+            </tr>
+            <tr>
+              <td><strong>Can see screen, cannot click or type</strong></td>
+              <td>Check Permissions Dashboard: <strong>Input</strong> must be <code>GRANTED</code> (Accessibility enabled) and <strong>View Only</strong> must be OFF.</td>
+            </tr>
+            <tr>
+              <td><strong>Server refuses to start</strong></td>
+              <td>Read the alert dialog: verify a Password is set, WiFi is connected, and Port is between <code>1100</code> and <code>65534</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="btn-row">
+        <a class="btn btn-teal" href="manual.pdf" download="Android-On-Screen-Manual.pdf">
+          Download PDF Manual (9 Pages)
+        </a>
+        <a class="btn btn-secondary" href="https://app.androidonscreen.com/support/">Visit Support Center</a>
+        <a class="btn btn-secondary" href="mailto:support@androidonscreen.com">Email support@androidonscreen.com</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-links">
+      <a href="https://androidonscreen.com/">Home</a>
+      <a href="https://androidonscreen.com/download/">Download APK</a>
+      <a href="manual.html">User Manual</a>
+      <a href="manual.pdf">Manual PDF</a>
+      <a href="https://app.androidonscreen.com/support/">Support</a>
+      <a href="https://androidonscreen.com/privacy/">Privacy Policy</a>
+      <a href="mailto:support@androidonscreen.com">support@androidonscreen.com</a>
+    </div>
+    <div>Android-On-Screen (<code>com.androidonscreen.app</code>) &middot; Open Source (GPL-2.0-only)</div>
+  </footer>
+</body>
+</html>
