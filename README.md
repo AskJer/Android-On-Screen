@@ -102,7 +102,8 @@ several browser tabs.
 - Password-protected VNC authentication
 - Screen scaling, per-client cursors, clipboard sharing (text)
 - Keyboard shortcuts for Home / Back / Recents / Power / volume
-- Optional start-on-boot
+- Strictly user-initiated — nothing starts at device boot or app update; web services and
+  WiFi access begin only after you open the app and tap **Start**
 
 Post-1.0 backlog (see [Plan.md](Plan.md)): optional TLS (plaintext on a trusted LAN is the
 accepted v1.0 tradeoff).

@@ -654,27 +654,11 @@ public class MainService extends Service {
         }
 
         if (intent == null) {
-            Intent startIntent = MainServicePersistData.loadStartIntent(this);
-            if(startIntent != null) {
-                Log.d(TAG, "onStartCommand: restart after crash, restoring from persisted values");
-                // Unattended start needs InputService on Android 11 and newer, both for the activity starts from MainService
-                // (could be reworked) but most importantly for fallback screen capture
-                if (Build.VERSION.SDK_INT >= 30) {
-                    MainService.addFallbackScreenCaptureIfNotAppOp(this, startIntent);
-
-                    // Wait for InputService to come up
-                    InputService.runWhenConnected(() -> {
-                        Log.i(TAG, "onStartCommand: restart after crash, on Android 11+ and InputService set up, restarting MainService");
-                        startForegroundService(startIntent);
-                    });
-                } else {
-                    // Start immediately. On API level 29, this re-shows the MediaProjection dialog :-/
-                    // API level <= 28 has the checkbox on the dialog to make it not reappear.
-                    ContextCompat.startForegroundService(MainService.this, startIntent);
-                }
-            } else {
-                Log.e(TAG, "onStartCommand: restart after crash but no persisted values, bailing out");
-            }
+            // User-initiated policy: never auto-restart web/VNC/WiFi services unattended
+            // after an OS kill or boot; the user must open the app and press Start.
+            Log.i(TAG, "onStartCommand: null intent — unattended restart disabled, stopping cleanly");
+            MainServicePersistData.clear(this);
+            stopSelfByUs();
             return START_NOT_STICKY;
         }
 
@@ -686,10 +670,8 @@ public class MainService extends Service {
             mChainInProgress = false;
             if(!vncIsActive()) {
                 stopSelfByUs();
-                return START_NOT_STICKY;
-            } else {
-                return START_STICKY;
             }
+            return START_NOT_STICKY;
         }
 
         if(ACTION_HANDLE_MEDIA_PROJECTION_RESULT.equals(intent.getAction()) && MainServicePersistData.loadStartIntent(this) != null) {
@@ -709,8 +691,7 @@ public class MainService extends Service {
                 // MediaProjection on.
                 updateNotification(true);
             }
-            // if we got here, we want to restart if we were killed
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         if(ACTION_HANDLE_MEDIA_PROJECTION_REQUEST_RESULT.equals(intent.getAction()) && MainServicePersistData.loadStartIntent(this) != null) {
@@ -751,8 +732,7 @@ public class MainService extends Service {
                     MainServicePersistData.saveLastActiveState(this, true);
                     startScreenCapture();
                     updateNotification(true);
-                    // if we got here, we want to restart if we were killed
-                    return START_STICKY;
+                    return START_NOT_STICKY;
                 } else {
                     MainServicePersistData.clear(this);
                     stopSelfByUs();
@@ -803,8 +783,7 @@ public class MainService extends Service {
                     MainServicePersistData.saveLastActiveState(this, true);
                     startScreenCapture();
                     updateNotification(true);
-                    // if we got here, we want to restart if we were killed
-                    return START_STICKY;
+                    return START_NOT_STICKY;
                 } else {
                     MainServicePersistData.clear(this);
                     stopSelfByUs();
@@ -816,7 +795,7 @@ public class MainService extends Service {
                 Intent mediaProjectionRequestIntent = new Intent(this, MediaProjectionRequestActivity.class);
                 mediaProjectionRequestIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(mediaProjectionRequestIntent);
-                return START_STICKY;
+                return START_NOT_STICKY;
             }
         }
 
@@ -830,7 +809,7 @@ public class MainService extends Service {
             } else {
                 NotificationRequestActivity.requestIfNeededAndPostResult(this);
             }
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         if(ACTION_START.equals(intent.getAction())) {
@@ -838,7 +817,7 @@ public class MainService extends Service {
 
             if (mChainInProgress) {
                 Log.w(TAG, "onStartCommand: redundant ACTION_START while permission chain in progress — ignoring");
-                return START_STICKY;
+                return START_NOT_STICKY;
             }
 
             if(vncIsActive()) {
@@ -847,10 +826,10 @@ public class MainService extends Service {
                 answer.putExtra(EXTRA_REQUEST_SUCCESS, false);
                 answer.putExtra(EXTRA_ERROR_REASON, getString(R.string.main_activity_start_failed_already_running));
                 sendBroadcastToOthersAndUs(answer);
-                return START_STICKY;
+                return START_NOT_STICKY;
             }
 
-            // Step 0: persist given arguments to be able to recover from possible crash later
+            // Step 0: persist given arguments for the active permission chain
             MainServicePersistData.clear(this);
             MainServicePersistData.saveStartIntent(this, intent);
             final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
@@ -861,13 +840,13 @@ public class MainService extends Service {
             // also set new value for InputService
             InputService.scaling = PreferenceManager.getDefaultSharedPreferences(this).getFloat(Constants.PREFS_KEY_SERVER_LAST_SCALING, new Defaults(this).getScaling());
 
-            // Step 1: check input/start-on-boot permission
+            // Step 1: check input permission (only when remote control is enabled; start-on-boot is disabled)
             mChainInProgress = true;
             InputRequestActivity.requestIfNeededAndPostResult(this,
                     !intent.getBooleanExtra(EXTRA_VIEW_ONLY, mDefaults.getViewOnly()),
-                    Build.VERSION.SDK_INT >= 30 && PreferenceManager.getDefaultSharedPreferences(this).getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT,  new Defaults(this).getStartOnBoot()),
+                    false,
                     false);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         if(ACTION_STOP.equals(intent.getAction())) {
@@ -987,7 +966,7 @@ public class MainService extends Service {
                 answer.putExtra(EXTRA_EVENTS, AosEventLog.toJsonForTransport());
                 answer.setPackage(intent.getStringExtra(EXTRA_RECEIVER));
                 sendBroadcast(answer);
-                return START_STICKY;
+                return START_NOT_STICKY;
             } else {
                 stopSelfByUs();
                 return START_NOT_STICKY;

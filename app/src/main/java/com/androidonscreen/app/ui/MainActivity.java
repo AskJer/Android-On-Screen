@@ -87,7 +87,6 @@ import com.androidonscreen.app.capture.mediaprojection.MediaProjectionService;
 import com.androidonscreen.app.input.InputKeyShortcut;
 import com.androidonscreen.app.input.InputKeyShortcutSetupActivity;
 import com.androidonscreen.app.input.InputKeysyms;
-import com.androidonscreen.app.input.InputRequestActivity;
 import com.androidonscreen.app.server.AosEventLog;
 import com.androidonscreen.app.server.ClientList;
 
@@ -344,63 +343,6 @@ public class MainActivity extends AppCompatActivity {
             }
             // move cursor to end of text
             accessKey.setSelection(accessKey.getText().length());
-        });
-
-        final EditText startOnBootDelay = findViewById(R.id.settings_start_on_boot_delay);
-        startOnBootDelay.setText(String.valueOf(prefs.getInt(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT_DELAY, mDefaults.getStartOnBootDelay())));
-        startOnBootDelay.setEnabled(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, mDefaults.getStartOnBoot()));
-        startOnBootDelay.setFocusable(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, mDefaults.getStartOnBoot()));
-        startOnBootDelay.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-                try {
-                    SharedPreferences.Editor ed = prefs.edit();
-                    ed.putInt(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT_DELAY, Integer.parseInt(charSequence.toString()));
-                    ed.apply();
-                } catch(NumberFormatException e) {
-                    // nop
-                }
-            }
-
-            @Override
-            public void afterTextChanged(Editable editable) {
-                // if value just saved was empty, reset preference and UI back to default
-                String savedAccessKey = prefs.getString(Constants.PREFS_KEY_SETTINGS_ACCESS_KEY, null);
-                if(savedAccessKey != null && savedAccessKey.isEmpty()) {
-                    SharedPreferences.Editor ed = prefs.edit();
-                    ed.putString(Constants.PREFS_KEY_SETTINGS_ACCESS_KEY, mDefaults.getAccessKey());
-                    ed.apply();
-                    accessKey.setText(mDefaults.getAccessKey());
-                }
-
-                if(startOnBootDelay.getText().length() == 0) {
-                    // reset to default
-                    startOnBootDelay.setHint(String.valueOf(mDefaults.getStartOnBootDelay()));
-                    // and remove preference
-                    SharedPreferences.Editor ed = prefs.edit();
-                    ed.remove(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT_DELAY);
-                    ed.apply();
-                }
-            }
-        });
-        // move cursor to end of text
-        startOnBootDelay.setOnFocusChangeListener((v, hasFocus) -> startOnBootDelay.setSelection(startOnBootDelay.getText().length()));
-
-        final SwitchMaterial startOnBoot = findViewById(R.id.settings_start_on_boot);
-        startOnBoot.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, mDefaults.getStartOnBoot()));
-        startOnBoot.setOnCheckedChangeListener((compoundButton, b) -> {
-            SharedPreferences.Editor ed = prefs.edit();
-            ed.putBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, b);
-            ed.apply();
-            startOnBootDelay.setEnabled(b);
-            startOnBootDelay.setFocusable(b);
-            startOnBootDelay.setFocusableInTouchMode(b);
-            // what's display in permissions display depends on the state of the just changed pref
-            updatePermissionsDisplay();
         });
 
         if(Build.VERSION.SDK_INT >= 33) {
@@ -758,37 +700,6 @@ public class MainActivity extends AppCompatActivity {
                 mediaProjectionRequestIntent.putExtra(MediaProjectionRequestActivity.EXTRA_OMIT_FALLBACK_SCREEN_CAPTURE_DIALOG, true);
                 startActivity(mediaProjectionRequestIntent);
             });
-        }
-
-        /*
-            Update start-on-boot permission display. Only show on >= Android 10.
-         */
-        if (Build.VERSION.SDK_INT >= 30) {
-            TextView startOnBootStatus = findViewById(R.id.permission_status_start_on_boot);
-            startOnBootStatus.setFocusable(false);
-            startOnBootStatus.setOnClickListener(null);
-            if (PreferenceManager.getDefaultSharedPreferences(this).getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, mDefaults.getStartOnBoot())) {
-                // start on boot wanted
-                if (InputService.isConnected()) {
-                    startOnBootStatus.setText(R.string.main_activity_granted);
-                    startOnBootStatus.setTextColor(getColor(R.color.granted));
-                } else {
-                    startOnBootStatus.setText(R.string.main_activity_denied);
-                    startOnBootStatus.setTextColor(getColor(R.color.denied));
-                    // wire this up only for denied status
-                    startOnBootStatus.setFocusable(true);
-                    startOnBootStatus.setOnClickListener(view -> InputRequestActivity.requestIfNeededAndPostResult(this,
-                            false,
-                            PreferenceManager.getDefaultSharedPreferences(this).getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, mDefaults.getStartOnBoot()),
-                            true));
-                }
-            } else {
-                // start on boot not wanted
-                startOnBootStatus.setText(R.string.main_activity_denied);
-                startOnBootStatus.setTextColor(getColor(R.color.denied));
-            }
-        } else {
-            findViewById(R.id.permission_row_start_on_boot).setVisibility(View.GONE);
         }
 
     }

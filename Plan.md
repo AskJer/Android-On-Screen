@@ -791,3 +791,14 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
   - Verified `audio-ui-test.js` (36/36), `testDebugUnitTest` (74/74), `assembleDebug`,
     `assembleRelease`, and `bundleRelease` (`app-release.aab` with 16 KB aligned `.so` libs
     and rebranded `banner.png`).
+- **2026-12-28** — **Remove all boot-time / unattended background startup (owner request):**
+  - Removed `RECEIVE_BOOT_COMPLETED`, `OnBootReceiver` (`BOOT_COMPLETED`), and
+    `OnPackageReplacedReceiver` (`MY_PACKAGE_REPLACED`) from `AndroidManifest.xml` and deleted
+    `app/src/main/java/com/androidonscreen/app/autostart/`.
+  - Switched `MainService.onStartCommand()` from `START_STICKY` (with unattended null-intent
+    auto-restart) to `START_NOT_STICKY` so web services and WiFi access only ever start after
+    the user explicitly opens the app and taps Start.
+  - Set `Defaults.startOnBoot = false`, removed Start on Boot / Start Delay UI rows and
+    managed-config entries from `activity_main.xml`, `MainActivity.java`, and
+    `app_restrictions.xml`, and updated `PRIVACY.md`, `README.md`, Play listing, and live
+    `https://androidonscreen.com/privacy/`.

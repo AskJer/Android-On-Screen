@@ -39,7 +39,7 @@ Settings you configure inside the app — such as your chosen TCP port, VNC pass
 Android-On-Screen requests only the Android permissions strictly necessary to perform local-network remote viewing and control:
 
 1. **Accessibility Service (`BIND_ACCESSIBILITY_SERVICE`)**
-   - **Why it is used:** Enables injecting remote touch, mouse, scroll, keyboard, and navigation shortcut events (Home, Back, Recents, Power, Volume) sent from your authenticated browser on your local WiFi network, and optionally supports starting the server on boot or fallback screen capture when `MediaProjection` is unavailable.
+   - **Why it is used:** Enables injecting remote touch, mouse, scroll, keyboard, and navigation shortcut events (Home, Back, Recents, Power, Volume) sent from your authenticated browser on your local WiFi network (and optional fallback screen capture when `MediaProjection` is unavailable).
    - **How data is handled:** Input events are delivered directly to the Android operating system on-device. Android-On-Screen **never collects, logs, stores, or transmits** personal information, typed passwords, keystrokes, or screen content to any external server.
    - **Your choice:** Before you are directed to Android Accessibility Settings, Android-On-Screen displays a prominent in-app disclosure with explicit **Continue** / **Decline** options. If you decline, you can still use Android-On-Screen in **View Only** mode, and you can disable the service at any time in Android Settings.
 
@@ -54,8 +54,9 @@ Android-On-Screen requests only the Android permissions strictly necessary to pe
 4. **Local Network & Foreground Service (`INTERNET`, `ACCESS_WIFI_STATE`, `ACCESS_NETWORK_STATE`, `CHANGE_NETWORK_STATE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `WAKE_LOCK`, `POST_NOTIFICATIONS`)**
    - **Why it is used:** Runs the embedded local HTTP/noVNC, VNC, and audio WebSocket servers on your active WiFi interface, displays your local connection URL and QR code, enforces same-subnet peer filtering, keeps the session responsive while active, and shows a persistent notification whenever remote access is running.
 
-5. **Optional Features (`RECEIVE_BOOT_COMPLETED`, `WRITE_EXTERNAL_STORAGE` on Android 12 and below)**
-   - **Why it is used:** Supports optional Start-on-Boot (off by default) and optional VNC file transfer on Android 7–12 (off by default; hidden and unused on Android 13+).
+5. **Optional Features (`WRITE_EXTERNAL_STORAGE` on Android 12 and below)**
+   - **Why it is used:** Supports optional VNC file transfer on Android 7–12 (hidden and unused on Android 13+).
+   - **No boot-time background startup:** Android-On-Screen does not request `RECEIVE_BOOT_COMPLETED` and does not start web services or access WiFi at device boot — network servers only start after you open the app and tap **Start**.
 
 ---
 

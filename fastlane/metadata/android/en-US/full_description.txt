@@ -14,7 +14,7 @@ Remote-control your Android device from any modern web browser — Windows, macO
 
 <b>Accessibility Service Disclosure</b>
 
-Android-On-Screen uses Android's Accessibility Service API solely to inject remote touch, mouse, keyboard, and navigation shortcut input from your authenticated browser on your local WiFi network (and optional start-on-boot). No personal data, keystrokes, or screen content are collected, logged, stored, or shared. Declining Accessibility still allows View Only mode.
+Android-On-Screen uses Android's Accessibility Service API solely to inject remote touch, mouse, keyboard, and navigation shortcut input from your authenticated browser on your local WiFi network. No personal data, keystrokes, or screen content are collected, logged, stored, or shared. Declining Accessibility still allows View Only mode. Nothing runs automatically at device boot — web and WiFi services start only after you open the app and press Start.
 
 Open source (GPL-2.0-only), built on droidVNC-NG and noVNC.
 Website: https://androidonscreen.com
