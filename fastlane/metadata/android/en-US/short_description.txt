@@ -1,1 +1,1 @@
-Remote-control your Android device from any web browser on your local WiFi network.
+Remote-control Android from any web browser on your local WiFi network.

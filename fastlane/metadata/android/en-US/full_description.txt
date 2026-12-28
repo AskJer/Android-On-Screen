@@ -1,15 +1,23 @@
 Remote-control your Android device from any modern web browser — Windows, macOS, Linux, Chromebook, another phone or tablet, or a smart TV with a browser — with nothing to install on the viewing device.
 
-<b>🌐 Browser-Only, LAN-Only</b>
+<b>Browser-Only, LAN-Only</b>
 
-• Open-in-Browser Access: The app serves its own HTML5 viewer (noVNC) over your local WiFi network. Scan the on-screen QR code or open the displayed URL (`http://<ip>:5800/`) in any browser.
-• Strict LAN Isolation: Binds exclusively to your active WiFi interface and rejects off-subnet peers fail-closed. No cloud servers, no accounts, no USB/adb, no internet exposure paths.
+• Open-in-Browser Access: The app serves its own HTML5 viewer (noVNC) over your local WiFi network. Scan the on-screen QR code or open the displayed URL (http://&lt;device-ip&gt;:5800/) in any browser.
+• Strict LAN Isolation: Binds exclusively to your active WiFi interface and rejects off-subnet peers fail-closed. No cloud servers, no accounts, no USB/adb, no analytics, and no ads.
 • Mandatory Password Protection: Every VNC and audio connection requires the password you set on the device.
 
-<b>💻 Full Remote Control & Audio</b>
+<b>Full Remote Control &amp; Audio</b>
 
-• Screen & Input: Live screen capture (Android MediaProjection) with optional server-side scaling, plus remote mouse, keyboard, touch, clipboard sharing, and customizable keyboard shortcuts (Home, Back, Recents, Power, Volume) via AccessibilityService — no root required.
-• Device Audio Streaming (Android 10+): Streams playback audio to your browser over an authenticated WebSocket with a 4-mode output selector (mute / phone / both / client) to optionally silence the phone speaker while connected. On Android 7–9, audio controls stay hidden and device audio is left untouched.
-• On-Device Activity Log: See active connections and any refused/blocked attempts right in the app.
+• Screen &amp; Input: Live screen capture (Android MediaProjection) with optional server-side scaling, plus remote mouse, keyboard, touch, clipboard sharing, and customizable keyboard shortcuts (Home, Back, Recents, Power, Volume) — no root required.
+• Device Audio Streaming (Android 10+): Streams media playback audio to your browser over an authenticated WebSocket with a 4-mode output selector (mute / phone / both / client) to optionally silence the phone speaker while connected. On Android 7–9, audio controls stay hidden and device audio is left untouched.
+• On-Device Activity Log: See active connections and any refused/blocked LAN attempts right in the app.
 
-Open source (GPL-2.0-only), built on droidVNC-NG and noVNC. Source and issues: https://github.com/AskJer/Android-On-Screen
+<b>Accessibility Service Disclosure</b>
+
+Android-On-Screen uses Android's Accessibility Service API solely to inject remote touch, mouse, keyboard, and navigation shortcut input from your authenticated browser on your local WiFi network (and optional start-on-boot). No personal data, keystrokes, or screen content are collected, logged, stored, or shared. Declining Accessibility still allows View Only mode.
+
+Open source (GPL-2.0-only), built on droidVNC-NG and noVNC.
+Website: https://androidonscreen.com
+Privacy Policy: https://androidonscreen.com/privacy/
+Support: support@androidonscreen.com
+Source: https://github.com/AskJer/Android-On-Screen

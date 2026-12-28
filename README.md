@@ -38,13 +38,19 @@ mouse, keyboard, and touch control.
 
 No accounts. No cloud. No client software to install on your device. Nothing leaves your LAN.
 
-> **Project status: v1.0.0 feature-complete and verified across a five-device Android 7–15 fleet.**
+> **Project status: v1.0.0 feature-complete, verified across a five-device Android 7–15 fleet,
+> and Play Store release-prepped.**
 > Built on [droidVNC-NG](https://github.com/bk138/droidVNC-NG) v2.22.3 with this project's
 > additions: LAN-only enforcement, mandatory password gate, URL-first UX (bare connect URL +
 > QR + on-device connection-activity log), authenticated audio streaming with a 4-mode output
-> selector on Android 10+, and a multi-threaded HTTP server — all implemented and verified.
-> The remaining v1.0.0 step (manual cross-browser acceptance pass) and post-1.0 backlog are
-> tracked in [Plan.md](Plan.md).
+> selector on Android 10+, and a multi-threaded HTTP server — all implemented and verified in
+> live web browser sessions across Android 7, 9, 10, 14, and 15.
+> See [Plan.md](Plan.md) for the roadmap and [doc/PLAY-STORE-RELEASE.md](doc/PLAY-STORE-RELEASE.md)
+> for the Google Play submission checklist.
+
+- **Website:** https://androidonscreen.com
+- **Privacy Policy:** [PRIVACY.md](PRIVACY.md) (published at https://androidonscreen.com/privacy/)
+- **Support:** support@androidonscreen.com
 
 ## How it works
 

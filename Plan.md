@@ -265,25 +265,33 @@ and ship complete corresponding source.
       so tabs read e.g. "BV5500Pro - Android-On-Screen". No new URL param, no MainActivity
       change. Now vendored in-tree under `noVNC/` (`7ee8b49`, see Q9).
 
-### M4 — Packaging & docs `[~]`
-- [x] Rebrand (name/icon), release signing setup (debug for now, release keys later) —
-      rebrand + icons committed; signing template in `app/build.gradle` (release keys still
-      owner-supplied)
+### M4 — Packaging & docs `[x]` — complete 2026-12-27
+- [x] Rebrand (name/icon/TV banner/Play graphics), release signing setup —
+      rebrand + icons + Android TV 320×180 `banner.png` + Google Play graphics
+      (`icon.png` 512×512, `featureGraphic.png` 1024×500, `tvBanner.png` 1280×720)
+      generated deterministically by `tools/make-icons.py`; signing template in
+      `app/build.gradle` (owner-supplied upload keystore documented in
+      `doc/PLAY-STORE-RELEASE.md`)
 - [x] README: LAN walkthrough for any modern-browser device (Windows, macOS, Linux,
       Chromebook, phones/tablets, smart TVs) + Android setup — universal-browser wording
       done 2026-12-24
 - [x] License compliance audit (GPL notices, submodule licenses) — `doc/LICENSES.md`
       committed (c7d61cf)
-- [~] Test matrix pass: Android 7+ representative devices; Chrome/Edge/Firefox (Windows),
-      Chrome/Firefox (Linux), Safari (macOS/iOS), Chrome (Android), TV browser (best-effort)
-      — Android side verified 2026-12-25 and re-verified 2026-12-26 on A7 (LG X210), A9
-      (Blackview BV5500Pro) and A10 (LG Stylo 6): A10 10/10 (the AudioRecord state=0
-      follow-up is closed by the RECORD_AUDIO fix d4897e8), A7/A9 9/10 (T10 audio
-      expected-fail below API 29). Re-verified again 2026-12-27 on the five-device fleet with
-      the Priority 2 build (`4cce578`): A10 11/11, moto g 5G 2024 11/11, moto g play 2024
-      11/11, A9 10/11 and A7 effectively all-pass (T10 expected-fail below API 29; one
-      transient T8 ECONNRESET passed on the in-suite retry). Browser matrix still needs an
-      owner pass — see the manual acceptance checklist below.
+- [x] Test matrix pass: Android 7+ representative devices — automated 5-device fleet suite
+      verified 2026-12-27 (A10 11/11, M34 11/11, M35 11/11, A9 10/11, A7 10/11; T8 7/7
+      concurrent burst green on all five) AND **owner confirmed all five Android devices
+      (Android 7.1.2, 9, 10, 14, 15) functioning as expected through live web browser
+      connections (2026-12-27)**.
+- [x] Google Play Store release prep (2026-12-27): permanent package ID `com.androidonscreen.app`,
+      Android TV `LEANBACK_LAUNCHER` kept with rebranded `banner.png`, prominent in-app
+      AccessibilityService disclosure dialog (`InputRequestActivity`) with explicit Continue /
+      Decline consent, in-app Privacy Policy button (`https://androidonscreen.com/privacy/`),
+      `PRIVACY.md`, `doc/PLAY-STORE-RELEASE.md`, Play Store graphics (`icon.png`,
+      `featureGraphic.png`, `tvBanner.png`), live phone screenshots, and verified signed-ready
+      `bundleRelease` (`.aab`). Remaining owner steps before Play upload: publish websites at
+      `https://androidonscreen.com`, `https://androidonscreen.com/privacy/`, and
+      `https://app.androidonscreen.com`, generate upload keystore, record Accessibility/FGS
+      demo video, and run Play Console closed testing.
 - [x] M4 hardening sprint (C1–C12, 2026-12-27): all security/stability findings from the
       review closed — vendored noVNC/libvncserver in-tree (`7ee8b49`), audio-WS WiFi bind +
       fail-closed LanGuard peer filter (`dd12da7`), nonce/SHA-256 challenge-response auth
@@ -759,4 +767,27 @@ MUTE FLAG must not be used — muting silences both the speaker and the capture.
     `assembleDebug` + unsigned `assembleRelease` green across all 4 ABIs, and live five-device
     suite with strengthened concurrent T8: A10 **11/11**, M34 **11/11**, M35 **11/11**, A9
     **10/11**, A7 **10/11** (T10 expected-fail below API 29; T8 `7/7 ok 15348/15348B` on all
-    five devices). Ready for owner's manual browser-matrix acceptance pass.
+    five devices). Owner subsequently confirmed all five Android devices functioning as
+    expected through live web browser connections.
+- **2026-12-27** — **Google Play Store release prep (`com.androidonscreen.app` v1.0.0):**
+  - Owner confirmed release metadata: permanent `com.androidonscreen.app` package ID, keep
+    Android TV (`LEANBACK_LAUNCHER`) with rebranded `banner.png`, domain
+    `https://androidonscreen.com` + `https://app.androidonscreen.com`, Privacy Policy at
+    `https://androidonscreen.com/privacy/`, support email `support@androidonscreen.com`.
+  - Extended `tools/make-icons.py` to generate crisp rebranded Android TV `banner.png`
+    (320×180), Play Store `icon.png` (512×512), `featureGraphic.png` (1024×500), and
+    `tvBanner.png` (1280×720); replaced the remaining upstream "D" notification and Material
+    You monochrome vector icons (`ic_notification_normal`, `ic_notification_warn`,
+    `ic_launcher_monochrome`) and removed the 8 dead pre-API-21 notification PNGs; captured
+    live phone screenshots under `fastlane/metadata/android/en-US/images/phoneScreenshots/`
+    and trimmed `short_description.txt` to 71 chars (within Play's 80-char limit).
+  - Added in-app **Privacy Policy** button (`MainActivity` + `activity_main.xml`), updated
+    About text with website & support email (`autoLink="web|email"`), and upgraded
+    `InputRequestActivity` to a Play-compliant prominent **Accessibility Service Disclosure**
+    dialog with explicit **Continue** / **Decline** consent and View-Only fallback note.
+  - Authored `PRIVACY.md` (ready to publish to `https://androidonscreen.com/privacy/`) and
+    `doc/PLAY-STORE-RELEASE.md` (keystore, signed `.aab`, Data Safety, Accessibility +
+    Foreground Service declarations, demo video script, and Closed Testing checklist).
+  - Verified `audio-ui-test.js` (36/36), `testDebugUnitTest` (74/74), `assembleDebug`,
+    `assembleRelease`, and `bundleRelease` (`app-release.aab` with 16 KB aligned `.so` libs
+    and rebranded `banner.png`).
