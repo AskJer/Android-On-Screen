@@ -21,3 +21,6 @@ logs/
 keystore.properties
 *.jks
 *.keystore
+
+# Local VPS sshfs mount scripts & live website mounts
+websites/
